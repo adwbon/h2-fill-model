@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# The Woodfield et al. (2008) paper is not redistributed; keep any local copy out of the repo.
+*.pdf

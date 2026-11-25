@@ -1,0 +1,7 @@
+numpy
+scipy
+pandas
+matplotlib
+CoolProp
+pytest<9    # pytest 9.2.0 crashes on this setup ("NodeId has no attribute _str_cache")
+pdfplumber   # only needed to re-run scripts/digitize_woodfield2008.py

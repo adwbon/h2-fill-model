@@ -1,0 +1,362 @@
+"""Lumped-gas / 1-D wall model of a hydrogen vehicle tank during (and after) a fill.
+
+Governing equations (see README for the derivation and assumptions)
+-------------------------------------------------------------------
+Gas (uniform T_g, rho = m/V), open-system energy balance:
+
+    m c_v dT_g/dt = mdot (h_in - u - rho du/drho|_T) - Q_gw
+
+Mass:                dm/dt = mdot
+Pressure schedule:   dP/dt prescribed (linear ramp, or a measured P(t)) -> solved for mdot each step
+Wall:                C_i dT_i/dt = conduction in/out of node i  (liner + composite layers),
+                     radial-cylindrical (default) or planar slab
+Gas-wall heat flux:  Q_gw = (T_g - T_w0) / (1/(h A) + R_half-node)
+
+``h`` is either a mixed natural/forced convection correlation with calibration multiplier ``h_scale``
+(default) or a constant (``h_model="constant"``, as assumed by Woodfield et al. 2008).
+After the fill ends, ``t_after`` seconds of hold (mdot = 0) can be simulated.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable, Optional, Sequence, Union
+
+import numpy as np
+from scipy.integrate import solve_ivp
+from scipy.interpolate import PchipInterpolator
+from scipy.optimize import brentq
+
+from .props import get_props
+
+G = 9.81
+T_REF_SOC = 288.15  # K, 15 C
+P_NWP = 70e6  # Pa
+
+
+# --------------------------------------------------------------------------- inputs
+@dataclass
+class Layer:
+    k: float  # W/m/K
+    rho: float  # kg/m3
+    cp: float  # J/kg/K
+
+
+# Typical textbook-range values for a generic Type IV tank; replace with cited values before publishing.
+HDPE_LINER = Layer(k=0.45, rho=950.0, cp=2300.0)
+CFRP_RADIAL = Layer(k=0.7, rho=1550.0, cp=1000.0)
+
+# Woodfield, Monde & Takano (2008), Table 2 (cp derived from k = a * rho * cp). Type III vessels.
+AL_LINER_WOODFIELD = Layer(k=180.0, rho=2700.0, cp=180.0 / (74.4e-6 * 2700.0))
+FRP_WOODFIELD = Layer(k=0.55, rho=1530.0, cp=0.55 / (0.45e-6 * 1530.0))
+
+
+@dataclass
+class TankSpec:
+    """Cylinder with hemispherical domes. lam = cylinder length / inner diameter.
+
+    If ``area_in`` is given it overrides the inner surface area implied by (volume, lam) while the
+    diameter (characteristic length for convection) still follows from (volume, lam). With
+    ``planar=True`` the wall is a flat slab of that area, as in the Woodfield et al. model.
+    """
+
+    volume_m3: float
+    lam: float = 2.0
+    liner_t: float = 0.004  # m
+    comp_t_over_D: float = 0.10  # composite thickness scales with D (hoop stress: t ~ P D)
+    comp_t_fixed: Optional[float] = None  # m; overrides the scaling (decouples wall mass from size)
+    liner: Layer = field(default_factory=lambda: HDPE_LINER)
+    comp: Layer = field(default_factory=lambda: CFRP_RADIAL)
+    area_in: Optional[float] = None  # m2, optional override
+    planar: bool = False
+
+    @property
+    def D(self) -> float:
+        return (self.volume_m3 / (np.pi * (self.lam / 4.0 + 1.0 / 6.0))) ** (1.0 / 3.0)
+
+    @property
+    def area(self) -> float:
+        if self.area_in is not None:
+            return self.area_in
+        return np.pi * self.D ** 2 * (self.lam + 1.0)
+
+    @property
+    def s_over_v(self) -> float:
+        return self.area / self.volume_m3
+
+    @property
+    def comp_t(self) -> float:
+        return self.comp_t_fixed if self.comp_t_fixed is not None else self.comp_t_over_D * self.D
+
+
+def lam_from_area(volume_m3: float, area_m2: float) -> float:
+    """Cylinder/dome aspect ratio L/D whose inner area equals ``area_m2`` for the given volume."""
+
+    def f(lam):
+        D = (volume_m3 / (np.pi * (lam / 4.0 + 1.0 / 6.0))) ** (1.0 / 3.0)
+        return np.pi * D ** 2 * (lam + 1.0) - area_m2
+
+    return brentq(f, 0.0, 50.0)
+
+
+TempInput = Union[float, Callable[[float], float], tuple]
+
+
+@dataclass
+class FillScenario:
+    T_amb: float = 293.15  # K; also initial gas and wall temperature
+    T_fuel: TempInput = 233.15  # K constant, or callable t(s)->K, or (t_array, T_array)
+    P0: float = 2e6  # Pa initial tank pressure
+    P_final: float = P_NWP
+    fill_time_s: float = 180.0  # linear pressure ramp (ignored when p_schedule is given)
+    h_ext: float = 8.0  # W/m2/K outer surface to ambient
+    T_limit: float = 358.15  # K (85 C)
+    p_schedule: Optional[tuple] = None  # (t_array_s, P_array_Pa): measured pressure history
+    t_after: float = 0.0  # s of hold (no flow) simulated after the fill ends
+
+
+@dataclass
+class FillResult:
+    t: np.ndarray
+    T_gas: np.ndarray
+    T_wall_in: np.ndarray
+    P: np.ndarray
+    m: np.ndarray
+    mdot: np.ndarray
+    h_conv: np.ndarray
+    T_gas_max: float
+    t_at_max: float
+    T_gas_final: float
+    m_final: float
+    soc: float
+    mdot_peak: float
+    backend: str
+    t_fill_end: float = 0.0
+
+
+# --------------------------------------------------------------------------- model
+def _build_wall(tank: TankSpec, n_liner: int, n_comp: int, grade: float = 1.25):
+    """Return face coordinates and layer index for each node (inner -> outer).
+
+    Coordinates are radii (cylindrical) or distance from the inner surface (planar).
+    """
+    x0 = 0.0 if tank.planar else tank.D / 2.0
+    faces = [x0]
+    layer_id = []
+    dl = tank.liner_t / n_liner
+    for _ in range(n_liner):
+        faces.append(faces[-1] + dl)
+        layer_id.append(0)
+    w = grade ** np.arange(n_comp)
+    dc = tank.comp_t * w / w.sum()
+    for d in dc:
+        faces.append(faces[-1] + d)
+        layer_id.append(1)
+    return np.array(faces), np.array(layer_id)
+
+
+def _as_func(T: TempInput) -> Callable[[float], float]:
+    if callable(T):
+        return T
+    if isinstance(T, tuple):
+        tt, TT = np.asarray(T[0], float), np.asarray(T[1], float)
+        return lambda t: float(np.interp(t, tt, TT))
+    return lambda t: float(T)
+
+
+def simulate(
+    tank: TankSpec,
+    sc: FillScenario,
+    props=None,
+    h_scale: float = 1.0,
+    h_model: str = "correlation",
+    h_fill: float = 500.0,
+    h_after: float = 250.0,
+    n_liner: int = 3,
+    n_comp: int = 12,
+    c_nat: float = 0.10,
+    n_out: int = 400,
+    rtol: float = 1e-6,
+) -> FillResult:
+    props = props or get_props()
+    V = tank.volume_m3
+    D = tank.D
+    A = tank.area
+    Tin_fn = _as_func(sc.T_fuel)
+
+    faces, lid = _build_wall(tank, n_liner, n_comp)
+    N = len(lid)
+    layers = [tank.liner, tank.comp]
+    k = np.array([layers[i].k for i in lid])
+    rc = 0.5 * (faces[:-1] + faces[1:])
+    rho_cp = np.array([layers[i].rho * layers[i].cp for i in lid])
+
+    if tank.planar:
+        Leq = None
+
+        def Rcond(a, b, kk):
+            return (b - a) / (kk * A)
+
+        C = rho_cp * A * (faces[1:] - faces[:-1])
+        R_outer_area = A
+    else:
+        R_in = D / 2.0
+        Leq = A / (2.0 * np.pi * R_in)  # equivalent length so wall area scales like the real tank
+
+        def Rcond(a, b, kk):
+            return np.log(b / a) / (2 * np.pi * kk * Leq)
+
+        C = rho_cp * np.pi * (faces[1:] ** 2 - faces[:-1] ** 2) * Leq
+        R_outer_area = 2 * np.pi * faces[-1] * Leq
+
+    # node-to-node conductances (W/K), series of two half-cells across each shared face
+    Gc = np.empty(N - 1)
+    for i in range(N - 1):
+        Gc[i] = 1.0 / (Rcond(rc[i], faces[i + 1], k[i]) + Rcond(faces[i + 1], rc[i + 1], k[i + 1]))
+    R_half0 = Rcond(faces[0], rc[0], k[0])
+    G_out = 1.0 / (Rcond(rc[-1], faces[-1], k[-1]) + 1.0 / (sc.h_ext * R_outer_area))
+
+    # ---- pressure schedule -------------------------------------------------------------------
+    if sc.p_schedule is not None:
+        ts, Ps = np.asarray(sc.p_schedule[0], float), np.asarray(sc.p_schedule[1], float)
+        pch = PchipInterpolator(ts, Ps)
+        dpch = pch.derivative()
+        t_start, t_end = float(ts[0]), float(ts[-1])
+        P0 = float(Ps[0])
+        dPdt = lambda t: float(dpch(min(max(t, t_start), t_end)))  # noqa: E731
+    else:
+        t_start, t_end = 0.0, sc.fill_time_s
+        P0 = sc.P0
+        rate = (sc.P_final - sc.P0) / sc.fill_time_s
+        dPdt = lambda t: rate  # noqa: E731
+
+    def h_conv(Tg, Tw0, rho, P, mdot, filling):
+        if h_model == "constant":
+            return h_scale * (h_fill if filling else h_after)
+        tr = props.transport(Tg, rho, P)
+        mu, kg, cp, beta = tr["mu"], tr["k"], tr["cp"], tr["beta"]
+        Pr = mu * cp / kg
+        nu = mu / rho
+        alpha = kg / (rho * cp)
+        Ra = G * beta * max(abs(Tg - Tw0), 0.05) * D ** 3 / (nu * alpha)
+        h_n = c_nat * Ra ** (1.0 / 3.0) * kg / D
+        Re = 4.0 * max(mdot, 0.0) / (np.pi * D * mu)
+        h_f = 0.023 * Re ** 0.8 * Pr ** 0.4 * kg / D
+        return h_scale * (h_n ** 3 + h_f ** 3) ** (1.0 / 3.0)
+
+    last = {"mdot": 0.0}
+
+    def make_rhs(filling: bool, full: bool = False):
+        def rhs(t, y):
+            Tg, m = y[0], y[1]
+            Tw = y[2:]
+            rho = m / V
+            P = props.P(Tg, rho)
+            cv = props.cv(Tg, rho)
+
+            h = h_conv(Tg, Tw[0], rho, P, last["mdot"] if filling else 0.0, filling)
+            Q = (Tg - Tw[0]) / (1.0 / (h * A) + R_half0)
+            b0 = -Q / (m * cv)
+
+            if filling:
+                u = props.u(Tg, rho)
+                urho = props.du_drho(Tg, rho)
+                h_in = props.h_TP(Tin_fn(t), P)
+                Pt = props.dP_dT(Tg, rho)
+                Pr_ = props.dP_drho(Tg, rho)
+                a = (h_in - u - rho * urho) / (m * cv)
+                mdot = (dPdt(t) - Pt * b0) / (Pt * a + Pr_ / V)
+                last["mdot"] = mdot
+                dTg = a * mdot + b0
+            else:
+                mdot = 0.0
+                dTg = b0
+
+            if full:
+                return P, mdot, h
+
+            flow = np.empty(N + 1)
+            flow[0] = Q
+            flow[1:N] = (Tw[:-1] - Tw[1:]) * Gc
+            flow[N] = (Tw[-1] - sc.T_amb) * G_out
+            dTw = (flow[:-1] - flow[1:]) / C
+
+            out = np.empty_like(y)
+            out[0], out[1], out[2:] = dTg, mdot, dTw
+            return out
+
+        return rhs
+
+    rho0 = props.rho_PT(P0, sc.T_amb)
+    y0 = np.concatenate([[sc.T_amb, rho0 * V], np.full(N, sc.T_amb)])
+
+    n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
+    t1 = np.linspace(t_start, t_end, n1)
+    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=t1, rtol=rtol, atol=1e-8)
+    if not sol1.success:
+        raise RuntimeError(f"integration failed: {sol1.message}")
+    T_all, Y_all, fill_mask = sol1.t, sol1.y, np.ones(sol1.t.size, bool)
+
+    if sc.t_after > 0:
+        t2 = np.linspace(t_end, t_end + sc.t_after, max(n_out - n1, 50) + 1)[1:]
+        sol2 = solve_ivp(make_rhs(False), (t_end, t_end + sc.t_after), sol1.y[:, -1], method="BDF",
+                         t_eval=t2, rtol=rtol, atol=1e-8)
+        if not sol2.success:
+            raise RuntimeError(f"hold-phase integration failed: {sol2.message}")
+        T_all = np.concatenate([T_all, sol2.t])
+        Y_all = np.concatenate([Y_all, sol2.y], axis=1)
+        fill_mask = np.concatenate([fill_mask, np.zeros(sol2.t.size, bool)])
+
+    n_tot = T_all.size
+    P = np.empty(n_tot)
+    mdot = np.empty(n_tot)
+    hc = np.empty(n_tot)
+    last["mdot"] = 0.0
+    for j in range(n_tot):
+        P[j], mdot[j], hc[j] = make_rhs(bool(fill_mask[j]), full=True)(T_all[j], Y_all[:, j])
+
+    Tg = Y_all[0]
+    m = Y_all[1]
+    m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V
+    j = int(np.argmax(Tg))
+    return FillResult(
+        t=T_all,
+        T_gas=Tg,
+        T_wall_in=Y_all[2],
+        P=P,
+        m=m,
+        mdot=mdot,
+        h_conv=hc,
+        T_gas_max=float(Tg[j]),
+        t_at_max=float(T_all[j]),
+        T_gas_final=float(Tg[-1]),
+        m_final=float(m[-1]),
+        soc=float(m[-1] / m_ref),
+        mdot_peak=float(np.max(mdot)),
+        backend=props.name,
+        t_fill_end=float(t_end),
+    )
+
+
+def max_fuel_temp(
+    tank: TankSpec,
+    sc: FillScenario,
+    props=None,
+    bracket=(203.15, 313.15),
+    **kw,
+) -> float:
+    """Warmest constant fuel temperature (K) that keeps peak gas temperature <= sc.T_limit.
+
+    Returns nan if even the coldest bracket end violates the limit; bracket[1] if the warmest is fine.
+    """
+    props = props or get_props()
+
+    def f(Tf: float) -> float:
+        s = FillScenario(**{**sc.__dict__, "T_fuel": Tf})
+        return simulate(tank, s, props=props, **kw).T_gas_max - sc.T_limit
+
+    lo, hi = bracket
+    if f(lo) > 0:
+        return float("nan")
+    if f(hi) <= 0:
+        return hi
+    return brentq(f, lo, hi, xtol=0.05)
