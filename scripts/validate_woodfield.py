@@ -24,6 +24,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from h2fill import get_props  # noqa: E402
+from h2fill.precool import h_scale_band  # noqa: E402
 from h2fill.woodfield import (  # noqa: E402
     C0, CASES, VESSELS, calibrate_h_scale, effective_inlet_from_enthalpy, fit_inlet_to_authors_curve,
     load_case, mean_error, run_case,
@@ -45,6 +46,47 @@ def stats(cd, r):
                 rmse_K=float(np.sqrt(np.mean(e ** 2))), bias_K=float(e.mean()), end_err_K=float(e[tail].mean()))
 
 
+DELTA_RMSE_K = 0.6  # judgment: h_scale values within this RMSE of the best fit are treated as not ruled out by the data
+
+
+def profile_h_scale(cdA, props, h_best):
+    """RMSE of the calibration case over a range of h_scale. The calibration is weakly identified (a flat minimum),
+    so the band of h_scale within DELTA_RMSE_K of the best fit is written out as the Monte Carlo input range."""
+    hs = np.unique(np.concatenate([np.geomspace(1.0, 20.0, 21), [h_best]]))
+    rmse = []
+    for h in hs:
+        e, _ = mean_error(cdA, run_case(cdA, "measured", props, h_model="correlation", h_scale=h))
+        rmse.append(float(np.sqrt(np.mean(e ** 2))))
+    rmse = np.array(rmse)
+    lo, hi, _ = h_scale_band(hs, rmse, DELTA_RMSE_K)
+    (ROOT / "results").mkdir(exist_ok=True)
+    pd.DataFrame({"h_scale": hs, "rmse_K": rmse}).to_csv(ROOT / "results" / "h_scale_profile.csv", index=False)
+    pd.DataFrame([dict(h_best=h_best, rmse_best_K=float(rmse.min()), delta_rmse_K=DELTA_RMSE_K, h_lo=lo, h_hi=hi)]).to_csv(
+        ROOT / "results" / "h_scale_band.csv", index=False)
+    print(f"h_scale band (RMSE within {DELTA_RMSE_K} K of best): {lo:.2f} to {hi:.2f}")
+    plot_h_scale_profile(hs, rmse, lo, hi, h_best)
+
+
+def plot_h_scale_profile(hs, rmse, lo, hi, h_best):
+    (ROOT / "figures").mkdir(exist_ok=True)
+    fig, ax = plt.subplots(figsize=(6.4, 3.8))
+    ax.axvspan(lo, hi, color=BAND, lw=0, label=f"Monte Carlo range ({lo:.1f} to {hi:.1f})")
+    ax.plot(hs, rmse, color=BLUE, lw=2, marker="o", ms=4, label="RMSE vs measured mean, case A 5 min")
+    ax.axhline(rmse.min() + DELTA_RMSE_K, color=INK2, lw=1, ls="--")
+    ax.text(hs[0] * 1.05, rmse.min() + DELTA_RMSE_K + 0.12, f"best + {DELTA_RMSE_K} K", color=INK2, fontsize=8.5)
+    ax.axvline(h_best, color=INK, lw=1)
+    ax.text(h_best * 1.04, rmse.min() + 0.55 * (rmse.max() - rmse.min()), f"best fit {h_best:.1f}", color=INK,
+            fontsize=8.5, va="center")
+    ax.set_xscale("log")
+    ax.set_xticks([1, 2, 3, 5, 10, 20], labels=["1", "2", "3", "5", "10", "20"])
+    ax.set_xlabel("h_scale (multiplier on convection correlation)")
+    ax.set_ylabel("RMSE (K)")
+    ax.set_title("The calibration has a flat minimum: h_scale is weakly identified")
+    ax.legend(loc="upper right", fontsize=8.5)
+    fig.tight_layout()
+    fig.savefig(ROOT / "figures" / "fig4_h_scale_profile.png", dpi=200)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", default="auto")
@@ -55,6 +97,7 @@ def main():
     cdA = load_case("A_5min")
     h_scale = calibrate_h_scale(cdA, props)
     print(f"Calibrated h_scale on A_5min: {h_scale:.2f}")
+    profile_h_scale(cdA, props, h_scale)
 
     rows, curves = [], {}
     for n in CASES:

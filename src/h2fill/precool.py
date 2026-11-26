@@ -1,0 +1,105 @@
+"""Phase 2 helpers: required pre-cooling over operating conditions, and Monte Carlo inputs.
+
+"Required pre-cooling" is expressed as the warmest constant fuel (dispenser outlet) temperature that keeps the
+peak gas temperature at or below the 85 C limit. Each solve reports one of three statuses:
+
+* ``ok``           the limit is reached at some fuel temperature between ``lo_C`` and ambient
+* ``none_needed``  fuel at ambient temperature (no pre-cooling) already stays under the limit
+* ``infeasible``   even fuel at ``lo_C`` overshoots the limit (a slower fill or lower final pressure is needed)
+
+The final pressure is held at the scenario value (70 MPa by default), so a cold fill can end above 100 % state
+of charge; the SOC at the solution is returned so such cases can be flagged rather than hidden.
+"""
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+from scipy.optimize import brentq
+from scipy.stats import qmc
+
+from .tank import FillScenario, Layer, TankSpec, simulate
+
+C0 = 273.15
+LO_FUEL_C = -70.0  # coldest fuel temperature searched; J2601's coldest standard category (T40) is -40 C
+J2601_T40_C = -40.0
+
+# Monte Carlo inputs: names and ranges. h_scale bounds are filled in from the calibration profile at run time.
+WALL_FACTORS = ("liner_k", "liner_rhocp", "comp_k", "comp_rhocp")
+WALL_SPREAD = 0.20  # uniform +/-20 % on each wall property (typical values, not cited)
+
+
+def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, lo_C: float = LO_FUEL_C,
+                       xtol: float = 0.05) -> dict:
+    """Warmest fuel temperature (C) meeting ``sc.T_limit``, with status, SOC and peak temperature at the solution."""
+    hi_K = sc.T_amb  # no pre-cooling: fuel delivered at ambient temperature
+    lo_K = lo_C + C0
+
+    cache = {}  # brentq re-evaluates the bracket ends and we re-run the root; avoid repeating those simulations
+
+    def run(Tf):
+        if Tf not in cache:
+            cache[Tf] = simulate(tank, replace(sc, T_fuel=Tf), props=props, h_scale=h_scale)
+        return cache[Tf]
+
+    def f(Tf):
+        return run(Tf).T_gas_max - sc.T_limit
+
+    if hi_K <= lo_K:
+        raise ValueError("ambient temperature must be warmer than the coldest fuel temperature searched")
+    r_hi = run(hi_K)
+    if r_hi.T_gas_max <= sc.T_limit:
+        return dict(T_fuel_max_C=hi_K - C0, status="none_needed", soc=r_hi.soc, T_gas_max_C=r_hi.T_gas_max - C0)
+    r_lo = run(lo_K)
+    if r_lo.T_gas_max > sc.T_limit:
+        return dict(T_fuel_max_C=np.nan, status="infeasible", soc=r_lo.soc, T_gas_max_C=r_lo.T_gas_max - C0)
+    Tf = brentq(f, lo_K, hi_K, xtol=xtol)
+    r = run(Tf)
+    return dict(T_fuel_max_C=Tf - C0, status="ok", soc=r.soc, T_gas_max_C=r.T_gas_max - C0)
+
+
+def scaled_layer(layer: Layer, k_factor: float, rhocp_factor: float) -> Layer:
+    """Layer with conductivity and volumetric heat capacity scaled (heat capacity via density, cp unchanged)."""
+    return Layer(k=layer.k * k_factor, rho=layer.rho * rhocp_factor, cp=layer.cp)
+
+
+def perturbed_tank(base: TankSpec, liner_k=1.0, liner_rhocp=1.0, comp_k=1.0, comp_rhocp=1.0) -> TankSpec:
+    return replace(base, liner=scaled_layer(base.liner, liner_k, liner_rhocp),
+                   comp=scaled_layer(base.comp, comp_k, comp_rhocp))
+
+
+def sample_inputs(n: int, h_bounds: tuple, seed: int = 20261126, wall_spread: float = WALL_SPREAD) -> dict:
+    """Latin-hypercube samples: h_scale log-uniform on ``h_bounds``, wall factors uniform on 1 +/- ``wall_spread``.
+
+    Returns a dict of arrays, one entry per input, each of length n.
+    """
+    u = qmc.LatinHypercube(d=1 + len(WALL_FACTORS), seed=seed).random(n)
+    lo, hi = np.log(h_bounds[0]), np.log(h_bounds[1])
+    out = {"h_scale": np.exp(lo + u[:, 0] * (hi - lo))}
+    for j, name in enumerate(WALL_FACTORS, start=1):
+        out[name] = 1.0 - wall_spread + 2.0 * wall_spread * u[:, j]
+    return out
+
+
+def h_scale_band(h: np.ndarray, rmse: np.ndarray, delta_K: float) -> tuple:
+    """Range of h_scale whose RMSE is within ``delta_K`` of the minimum, by linear interpolation on a sorted profile.
+
+    Returns (lo, hi, h_best). An end of the band that reaches the edge of the profile is returned as that edge.
+    """
+    order = np.argsort(h)
+    h, rmse = np.asarray(h, float)[order], np.asarray(rmse, float)[order]
+    j = int(np.argmin(rmse))
+    thr = rmse[j] + delta_K
+
+    def crossing(idx_range):
+        prev = j
+        for i in idx_range:
+            if rmse[i] > thr:
+                # interpolate in log h between prev (inside) and i (outside)
+                x0, x1 = np.log(h[prev]), np.log(h[i])
+                y0, y1 = rmse[prev], rmse[i]
+                return float(np.exp(x0 + (thr - y0) * (x1 - x0) / (y1 - y0)))
+            prev = i
+        return float(h[idx_range[-1]]) if len(idx_range) else float(h[j])
+
+    return crossing(list(range(j - 1, -1, -1))), crossing(list(range(j + 1, len(h)))), float(h[j])

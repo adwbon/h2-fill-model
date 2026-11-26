@@ -5,7 +5,8 @@ written as an independent study. It asks: for a fixed amount of on-board storage
 **surface-area-to-volume ratio, number of tanks, and L/D** change the gas temperature during a fast fill,
 and therefore how much pre-cooling is needed?
 
-**Status:** Phase 1 complete (model, validation against published experiments, geometry study).
+**Status:** Phase 1 complete (model, validation against published experiments, geometry study). Phase 2 complete
+(pre-cooling map over ambient temperature, initial pressure and fill time, with a Monte Carlo on uncertain inputs).
 Validation is good for the 205 L vessel and shows a known over-prediction for thick-walled vessels (see below).
 
 ## Model
@@ -41,8 +42,10 @@ Protocol (`scripts/validate_woodfield.py`):
 1. **Replicate the authors' model** (planar wall, constant h = 500 / 250 W/m2K) and compare with their calculated curve.
    For vessel A (5 min fill, inlet taken from their measured Fig. 3, nothing fitted to their curve) the peak matches
    within 0.3 K and the whole curve within 2.3 K RMS. This verifies the implementation.
-2. **Calibrate one parameter** (`h_scale`) on that single case. Result: 5.25, giving a mean h during the fill of about
+2. **Calibrate one parameter** (`h_scale`) on that single case. Result: 5.2, giving a mean h during the fill of about
    600 W/m2K, close to the 500 W/m2K the authors assumed. My original uncalibrated correlation gave only about 170 W/m2K.
+   The minimum is flat (`figures/fig4_h_scale_profile.png`): RMSE stays within 0.6 K of the best fit for h_scale from
+   3.1 to 11.9, so the data pin the value down only to about a factor of two either way.
 3. **Predict the other five cases with no retuning.**
 
 | Case | S/V (1/m) | Peak error (K) | RMSE (K) | Authors' model peak error (K) |
@@ -51,8 +54,8 @@ Protocol (`scripts/validate_woodfield.py`):
 | A, 10 min | 11.4 | +6.4 | 5.0 | +5.2 |
 | A, 20 min | 11.4 | +7.9 | 6.9 | +6.0 |
 | B, 39 L, 5 min | 17.6 | +7.7 | 8.7 | +8.0 |
-| C, 130 L / 70 MPa, 10 min | 10.2 | +25.0 | 19.0 | +21.2 |
-| C, 20 min | 10.2 | +26.5 | 19.2 | +21.1 |
+| C, 130 L / 70 MPa, 10 min | 10.2 | +24.9 | 19.0 | +21.2 |
+| C, 20 min | 10.2 | +26.5 | 19.3 | +21.1 |
 
 Errors are model minus measured mean of the thermocouples (at least 3 reporting). Full numbers in
 `results/validation_woodfield.csv`, plot in `figures/fig3_validation_woodfield.png`.
@@ -76,6 +79,12 @@ Errors are model minus measured mean of the thermocouples (at least 3 reporting)
   +3.1 K mean bias. The calibrated correlation and the authors' constant h give nearly the same curves (within about
   1.3 K at the peak) in every case, so the validation tests the energy balance and wall model more than the convection
   correlation itself.
+- **Reproducibility.** Repeated runs of the same case differ by up to about 3 mK: the adaptive BDF solver amplifies
+  round-off-level (about 1e-11) differences from the vectorised linear algebra into slightly different step choices.
+  That is negligible for any single result, but the flat calibration objective turns it into about +/-0.05 in the
+  fitted h_scale (5.21 and 5.25 in two identical runs), and the inlet-temperature fits shift by up to about 0.1 K.
+  Reported numbers can therefore move by about 0.1 K between runs. Tightening the solver tolerance would remove this
+  at 3-5x the run time; I judged it not worth it at this precision.
 
 ## Geometry study (`scripts/run_geometry_study.py`)
 
@@ -83,7 +92,7 @@ Errors are model minus measured mean of the thermocouples (at least 3 reporting)
 Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D).
 
 - Splitting storage into more, smaller tanks lowers peak gas temperature (60.6 C with 1 tank to 52.5 C with 8, an 8.1 K
-  drop) and raises the warmest fuel temperature that still meets the 85 C limit by 20.1 K (-12.7 C to +7.4 C).
+  drop) and raises the warmest fuel temperature that still meets the 85 C limit by 20.1 K (-12.7 C to +7.3 C).
 - The trend follows surface-area-to-volume ratio: the single-tank L/D sweep falls on the same line as the multi-tank sweep
   (every L/D point within 0.1 K of a fit to the multi-tank points).
 - Composite thickness has no measurable effect over a 3-minute fill (fixed 39 mm wall vs thickness scaled with D: at most
@@ -93,11 +102,14 @@ Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D).
 - The trend was also present before calibration (h_scale = 1: 7.5 K drop in peak temperature, 16.9 K gain in allowed fuel
   temperature); calibration moved peak temperatures 2.1-2.6 K cooler.
 
+Caveats: one fill duration, one ambient, constant fuel temperature, no hose or valve model, no J2601 warm-up ramp,
+equal flow split between parallel tanks, tank wall properties are typical values, not cited.
+
 ## Effect of the property backend
 
 Re-running everything with CoolProp instead of the built-in Abel-Noble approximation:
 
-- Calibrated `h_scale` changed from 5.14 to 5.25.
+- Calibrated `h_scale` changed from 5.14 to 5.2.
 - Validation peak errors changed by -0.5 to +0.2 K. The pattern (always over-predicting, about as much as the authors'
   model, worst for vessel C) did not change.
 - Geometry study: peak temperatures 0.7-1.1 K cooler, allowed fuel temperatures 0.5-1.0 K warmer. The 1-to-8-tank effect
@@ -108,18 +120,88 @@ the pytest suite runs full fills only with the built-in backend. CoolProp is che
 `scripts/check_coolprop.py` (density within 1 %, peak temperature for one fill within 1.3 K), but no automated
 test runs a full fill with CoolProp.
 
-Caveats: one fill duration, one ambient, constant fuel temperature, no hose or valve model, no J2601 warm-up ramp,
-equal flow split between parallel tanks, tank wall properties are typical values, not cited.
+## Phase 2: pre-cooling map and Monte Carlo (`scripts/run_precooling_map.py`)
+
+Question: how cold must the fuel be to keep the gas at or below 85 C, across ambient temperature, initial tank pressure
+and fill time, and how sure is that answer?
+
+**Set-up.** Single 125 L Type IV tank (L/D 2, the geometry-study baseline), linear pressure ramp to 70 MPa, gas and wall
+starting at ambient. For each point the model finds the warmest constant fuel temperature that keeps peak gas
+temperature at or below 85 C. "None" means fuel at ambient temperature already meets the limit.
+Grid: ambient -40 to 50 C (10 K steps) x initial pressure 2 / 5 / 10 / 20 MPa x fill time 2 / 3 / 5 / 7.5 / 10 min
+(200 points). Results in `results/precooling_map.csv`, map in `figures/fig5_precooling_map.png`.
+
+**Deterministic map (calibrated h_scale).**
+
+- Pre-cooling is needed at 87 of 200 points. The hardest case on the grid (50 C ambient, 2 MPa start, 2 min fill)
+  needs fuel at -25.6 C. No point needs fuel colder than -40 C and none is infeasible.
+- At ambient -10 C and below, no pre-cooling is needed at any initial pressure or fill time.
+- Initial pressure matters as much as fill time. At 20 C ambient and 3 min: -12.7 C fuel from 2 MPa, -8.9 C from 5 MPa,
+  -1.1 C from 10 MPa, and none from 20 MPa.
+- Every fill that ends exactly at the limit ends at 85 C and 70 MPa, so at 85.6 % state of charge (SOC). Colder fuel
+  than the map value gives a fuller tank. At four points (-40 C ambient, 20 MPa start) the fixed 70 MPa end pressure
+  gives SOC slightly above 100 % (up to 102 %); a real fill would stop earlier. These are flagged in the CSV.
+
+**Do not read this as "-40 C pre-cooling is more than needed".** The map is warmer than the -40 C fuel used for the
+fastest standard fills. Several things the model leaves out push the other way:
+- It tracks bulk (mean) gas temperature; real tanks stratify, and local temperatures exceed the mean.
+- Fuel is assumed at its set temperature from the first second; station hose and heat-exchanger warm-up is not modelled.
+- The tank starts at ambient; a vehicle parked in the sun can start hotter.
+- It covers one generic tank, while a fill standard has to cover worst-case tanks.
+The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, the validation
+shows the model over-predicts bulk temperature, which errs on the cold-fuel side.)
+
+**Monte Carlo (initial pressure 2 MPa, the hottest case).** 400 Latin-hypercube samples, the same samples reused at all
+50 (ambient, fill time) points (20,000 solves):
+
+- `h_scale`: log-uniform over 3.1-11.9, the range the calibration cannot rule out (see Validation; written to
+  `results/h_scale_band.csv` by `scripts/validate_woodfield.py`).
+- Liner and composite conductivity and volumetric heat capacity: each uniform +/-20 % around the typical values.
+
+These ranges are judgment, so the percentiles are conditional on them, not calibrated probabilities.
+Results in `results/precooling_mc_summary.csv` (per-sample values in `precooling_mc_samples.csv`);
+figure `figures/fig6_precooling_mc.png`.
+
+- The median is within 0.15 K of the nominal map. The 5th percentile (95 % of samples meet the limit) is 1.0-3.7 K
+  colder than nominal. The P5-P95 spread is 1.9-7.1 K. At 20 C ambient and 3 min: P5 -15.0 C, P50 -12.8 C, P95 -10.6 C.
+- **The liner, not the convection multiplier, dominates the uncertainty.** At 20 C and 3 min a linear fit explains 99 %
+  of the variance:
+  - liner conductivity 45 %
+  - liner heat capacity 40 %
+  - h_scale 9 %
+  - composite properties 3 % each
+
+  Across the grid the median Spearman correlations are:
+  - liner heat capacity 0.63
+  - liner conductivity 0.59
+  - h_scale 0.31
+  - composite conductivity 0.29
+  - composite heat capacity 0.28
+
+  The composite matters more for longer fills (Spearman 0.12 at 2 min, 0.47 at 10 min) as heat penetrates deeper.
+  Physically, the 4 mm HDPE liner (about 0.009 m2K/W) is a far larger resistance than the gas-side film (about
+  0.002 m2K/W at h = 600 W/m2K). The liner's ability to absorb heat (its conductivity and heat capacity together) sets the
+  heat flow, so a factor-of-four range in h_scale moves the answer by only about 1 K.
+- Consequence: for Type IV tanks, cited HDPE liner properties would reduce the uncertainty more than a better h
+  calibration. This finding depends on the +/-20 % wall range and on the h_scale band, which was calibrated on
+  Al-lined vessels.
+
+**Phase 2 limitations** (in addition to those above): one tank size and shape; linear pressure ramp (no J2601 ramp-rate
+tables or communication protocol); constant fuel temperature; no stratification or hot-soak; the Monte Carlo covers
+only the 2 MPa start; wall-property ranges are assumed, not taken from data.
 
 ## Run
 
     pip install -r requirements.txt
-    python scripts/validate_woodfield.py        # calibrates h_scale, writes results + figure
+    python scripts/validate_woodfield.py        # calibrates h_scale, writes the h_scale band, results + figures
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
+    python scripts/run_precooling_map.py        # Phase 2; about 1 h on 8 cores (--quick for a smoke test,
+                                                #   --plot-only to redraw figures from saved results)
     pytest -q
 
 ## Next
 
-1. Sweep ambient temperature, initial pressure and fill time; Monte Carlo on uncertain inputs (h_scale included).
+1. Cite real HDPE liner and CFRP property values (now the dominant uncertainty for Type IV tanks).
 2. Test against JRC GasTeF Type IV data (19-40 L, 70 MPa, including pre-cooled fills) for a plastic-liner check.
-3. Add the station side (pre-cooler duty, compression energy).
+3. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
+4. Add the station side (pre-cooler duty, compression energy).
