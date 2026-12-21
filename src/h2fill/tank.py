@@ -41,9 +41,23 @@ class Layer:
     cp: float  # J/kg/K
 
 
-# Typical textbook-range values for a generic Type IV tank; replace with cited values before publishing.
-HDPE_LINER = Layer(k=0.45, rho=950.0, cp=2300.0)
-CFRP_RADIAL = Layer(k=0.7, rho=1550.0, cp=1000.0)
+# Generic Type IV wall: the values used by Kuroki et al. (2023), stated there to be close to those set in
+# SAE J2601 (2014). T. Kuroki et al., "Temperature Rise on Liner Surfaces of Fuel Cell Electric Vehicle Tanks during
+# Fueling Process", Energy Technology 11(9), 2300239 (2023), doi:10.1002/ente.202300239, Table 1.
+# CFRP conductivity is the through-thickness (radial) value.
+HDPE_LINER = Layer(k=0.50, rho=945.0, cp=2100.0)
+CFRP_RADIAL = Layer(k=0.50, rho=1494.0, cp=1120.0)
+
+# Cited Type IV property sets, (k W/m/K, rho kg/m3, cp J/kg/K). The Monte Carlo samples each property uniformly over
+# the span of these sources (see h2fill.precool.WALL_RANGES).
+TYPE_IV_SOURCES = {
+    "Kuroki et al. 2023 (SAE J2601 values), doi:10.1002/ente.202300239": dict(
+        liner=(0.50, 945.0, 2100.0), comp=(0.50, 1494.0, 1120.0)),
+    "Molkov, Dadashzadeh & Makarov 2019, JRC 29 L tank, doi:10.1016/j.ijhydene.2018.12.115": dict(
+        liner=(0.385, 945.0, 1580.0), comp=(0.74, 1494.0, 1120.0)),
+    "Melideo & Desideri 2024, JRC 29 L tank, doi:10.1016/j.ijhydene.2024.05.444": dict(
+        liner=(0.51, 950.0, 1850.0), comp=(0.69, 1578.0, 1298.0)),
+}
 
 # Woodfield, Monde & Takano (2008), Table 2 (cp derived from k = a * rho * cp). Type III vessels.
 AL_LINER_WOODFIELD = Layer(k=180.0, rho=2700.0, cp=180.0 / (74.4e-6 * 2700.0))

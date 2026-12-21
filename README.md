@@ -24,6 +24,21 @@ The wall is a 1-D finite-volume model (liner + composite, 15 nodes), radial-cyli
 natural/forced correlation (`Nu = 0.10 Ra^(1/3)` blended with `Nu = 0.023 Re^0.8 Pr^0.4`) times a multiplier
 `h_scale` **calibrated against experiment** (see Validation).
 
+**Type IV wall properties** (geometry study and Phase 2) are cited values. The nominal set is the one used by
+Kuroki et al. (2023), stated there to be close to the values set in SAE J2601. Two other published sets, both for the
+JRC-tested 29 L Type IV tank, give the spread used in the Monte Carlo:
+
+| Source | Liner k (W/m K) | Liner rho (kg/m3) | Liner cp (J/kg K) | CFRP k, through thickness | CFRP rho | CFRP cp |
+|---|---|---|---|---|---|---|
+| Kuroki et al. 2023, *Energy Technol.* 11, 2300239, doi:10.1002/ente.202300239 (**nominal**) | 0.50 | 945 | 2100 | 0.50 | 1494 | 1120 |
+| Molkov, Dadashzadeh & Makarov 2019, *Int. J. Hydrogen Energy* 44, 4374, doi:10.1016/j.ijhydene.2018.12.115 | 0.385 | 945 | 1580 | 0.74 | 1494 | 1120 |
+| Melideo & Desideri 2024, *Int. J. Hydrogen Energy* 72, 1287, doi:10.1016/j.ijhydene.2024.05.444 | 0.51 | 950 | 1850 | 0.69 | 1578 | 1298 |
+
+The two JRC-tank sets describe the same vessel yet differ by 18 % in liner volumetric heat capacity and 32 % in liner
+conductivity, which shows how loosely these properties are known. Earlier versions of this project used uncited
+"typical" values (liner 0.45 / 950 / 2300, CFRP 0.70 / 1550 / 1000); see "Effect of citing the wall properties" below.
+Liner thickness (4 mm) and composite thickness (0.1 D) are still generic, not cited.
+
 Properties come from CoolProp (Leachman EOS) when installed, otherwise a built-in Abel-Noble approximation
 (about 1 % density error at 70 MPa). All numbers below were produced with CoolProp 8.1.0 (HEOS backend). The model
 was first developed with the built-in approximation; switching to CoolProp moved every result by about 1 K or less
@@ -89,25 +104,26 @@ Errors are model minus measured mean of the thermocouples (at least 3 reporting)
 ## Geometry study (`scripts/run_geometry_study.py`)
 
 125 L total storage (about 5 kg H2 at 70 MPa), 3 min fill 2 to 70 MPa, -40 C fuel, 20 C ambient, using the calibrated `h_scale`.
-Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D).
+Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D, cited nominal wall properties; see Model).
 
-- Splitting storage into more, smaller tanks lowers peak gas temperature (60.6 C with 1 tank to 52.5 C with 8, an 8.1 K
-  drop) and raises the warmest fuel temperature that still meets the 85 C limit by 20.1 K (-12.7 C to +7.3 C).
+- Splitting storage into more, smaller tanks lowers peak gas temperature (60.9 C with 1 tank to 52.9 C with 8, an 8.0 K
+  drop) and raises the warmest fuel temperature that still meets the 85 C limit by 19.5 K (-13.2 C to +6.3 C).
 - The trend follows surface-area-to-volume ratio: the single-tank L/D sweep falls on the same line as the multi-tank sweep
   (every L/D point within 0.1 K of a fit to the multi-tank points).
 - Composite thickness has no measurable effect over a 3-minute fill (fixed 39 mm wall vs thickness scaled with D: at most
-  0.005 K difference in peak temperature; heat penetrates only the liner and the first few mm of composite), so S/V, not
+  0.008 K difference in peak temperature; heat penetrates only the liner and the first few mm of composite), so S/V, not
   wall mass, is the lever for these tanks. This does not carry over to metal liners, where Woodfield et al. found wall heat
   capacity matters.
-- The trend was also present before calibration (h_scale = 1: 7.5 K drop in peak temperature, 16.9 K gain in allowed fuel
-  temperature); calibration moved peak temperatures 2.1-2.6 K cooler.
+- The trend was also present before calibration (h_scale = 1: 7.5 K drop in peak temperature, 16.5 K gain in allowed fuel
+  temperature); calibration moved peak temperatures 2.0-2.5 K cooler.
 
 Caveats: one fill duration, one ambient, constant fuel temperature, no hose or valve model, no J2601 warm-up ramp,
-equal flow split between parallel tanks, tank wall properties are typical values, not cited.
+equal flow split between parallel tanks, liner and composite thicknesses are generic, not cited.
 
 ## Effect of the property backend
 
-Re-running everything with CoolProp instead of the built-in Abel-Noble approximation:
+Re-running everything with CoolProp instead of the built-in Abel-Noble approximation (this comparison was made with the
+earlier, uncited wall properties):
 
 - Calibrated `h_scale` changed from 5.14 to 5.2.
 - Validation peak errors changed by -0.5 to +0.2 K. The pattern (always over-predicting, about as much as the authors'
@@ -119,6 +135,18 @@ The property approximation is therefore a small error source next to the validat
 the pytest suite runs full fills only with the built-in backend. CoolProp is checked against it in
 `scripts/check_coolprop.py` (density within 1 %, peak temperature for one fill within 1.3 K), but no automated
 test runs a full fill with CoolProp.
+
+## Effect of citing the wall properties
+
+Replacing the uncited "typical" Type IV values with the cited nominal set (see Model) changed:
+- Geometry study: peak temperatures 0.2-0.3 K warmer and allowed fuel temperatures 0.4-1.1 K colder. The 1-to-8-tank
+  effect is almost unchanged (8.1 to 8.0 K in peak temperature, 20.1 to 19.5 K in fuel temperature).
+- Pre-cooling map: where pre-cooling was needed before and after, the required fuel is 0.1-2.6 K colder (0.9 K on
+  average). 90 of 200 points now need pre-cooling (was 87).
+- Monte Carlo: the sensitivity ranking changed for long fills (see Phase 2). The old +/-20 % judgment range made the
+  composite look unimportant.
+
+The validation, and therefore h_scale, is unaffected: the Woodfield vessels use their own published properties.
 
 ## Phase 2: pre-cooling map and Monte Carlo (`scripts/run_precooling_map.py`)
 
@@ -133,11 +161,11 @@ Grid: ambient -40 to 50 C (10 K steps) x initial pressure 2 / 5 / 10 / 20 MPa x 
 
 **Deterministic map (calibrated h_scale).**
 
-- Pre-cooling is needed at 87 of 200 points. The hardest case on the grid (50 C ambient, 2 MPa start, 2 min fill)
-  needs fuel at -25.6 C. No point needs fuel colder than -40 C and none is infeasible.
+- Pre-cooling is needed at 90 of 200 points. The hardest case on the grid (50 C ambient, 2 MPa start, 2 min fill)
+  needs fuel at -25.7 C. No point needs fuel colder than -40 C and none is infeasible.
 - At ambient -10 C and below, no pre-cooling is needed at any initial pressure or fill time.
-- Initial pressure matters as much as fill time. At 20 C ambient and 3 min: -12.7 C fuel from 2 MPa, -8.9 C from 5 MPa,
-  -1.1 C from 10 MPa, and none from 20 MPa.
+- Initial pressure matters as much as fill time. At 20 C ambient and 3 min: -13.2 C fuel from 2 MPa, -9.4 C from 5 MPa,
+  -1.6 C from 10 MPa, and none from 20 MPa.
 - Every fill that ends exactly at the limit ends at 85 C and 70 MPa, so at 85.6 % state of charge (SOC). Colder fuel
   than the map value gives a fuller tank. At four points (-40 C ambient, 20 MPa start) the fixed 70 MPa end pressure
   gives SOC slightly above 100 % (up to 102 %); a real fill would stop earlier. These are flagged in the CSV.
@@ -156,39 +184,55 @@ shows the model over-predicts bulk temperature, which errs on the cold-fuel side
 
 - `h_scale`: log-uniform over 3.1-11.9, the range the calibration cannot rule out (see Validation; written to
   `results/h_scale_band.csv` by `scripts/validate_woodfield.py`).
-- Liner and composite conductivity and volumetric heat capacity: each uniform +/-20 % around the typical values.
+- Liner and composite conductivity and volumetric heat capacity: each uniform between the lowest and highest cited
+  value (liner k 0.385-0.51 W/m K, liner rho*cp 1.49-1.98 MJ/m3 K, CFRP k 0.50-0.74 W/m K, CFRP rho*cp
+  1.67-2.05 MJ/m3 K; `h2fill.precool.WALL_RANGES`).
 
-These ranges are judgment, so the percentiles are conditional on them, not calibrated probabilities.
+The wall ranges span three published sources (two of them for the same tank), and the h_scale band uses a judgment
+threshold. The percentiles are therefore conditional on these ranges, not calibrated probabilities. The nominal
+(SAE J2601) set sits at the top of the cited liner heat-capacity range, so the Monte Carlo median is up to 1.3 K
+colder than the nominal map.
 Results in `results/precooling_mc_summary.csv` (per-sample values in `precooling_mc_samples.csv`);
 figure `figures/fig6_precooling_mc.png`.
 
-- The median is within 0.15 K of the nominal map. The 5th percentile (95 % of samples meet the limit) is 1.0-3.7 K
-  colder than nominal. The P5-P95 spread is 1.9-7.1 K. At 20 C ambient and 3 min: P5 -15.0 C, P50 -12.8 C, P95 -10.6 C.
-- **The liner, not the convection multiplier, dominates the uncertainty.** At 20 C and 3 min a linear fit explains 99 %
-  of the variance:
-  - liner conductivity 45 %
-  - liner heat capacity 40 %
-  - h_scale 9 %
-  - composite properties 3 % each
+- The median is between 1.3 K colder and 0.9 K warmer than the nominal map. The 5th percentile (95 % of samples meet the
+  limit) is 1.1-3.2 K colder than nominal. The P5-P95 spread is 1.3-5.4 K. At 20 C ambient and 3 min: P5 -15.6 C,
+  P50 -14.1 C, P95 -12.6 C (nominal -13.2 C).
+- **Which input matters depends on fill time.** Share of variance from a linear fit (R2 = 0.99 in each case):
 
-  Across the grid the median Spearman correlations are:
-  - liner heat capacity 0.63
-  - liner conductivity 0.59
-  - h_scale 0.31
-  - composite conductivity 0.29
-  - composite heat capacity 0.28
+  | Case | Liner k | Liner rho*cp | h_scale | CFRP k | CFRP rho*cp |
+  |---|---|---|---|---|---|
+  | 40 C, 2 min | 43 % | 31 % | 23 % | 2 % | 1 % |
+  | 20 C, 3 min | 45 % | 29 % | 16 % | 8 % | 2 % |
+  | 20 C, 10 min | 26 % | 14 % | 8 % | 42 % | 10 % |
 
-  The composite matters more for longer fills (Spearman 0.12 at 2 min, 0.47 at 10 min) as heat penetrates deeper.
-  Physically, the 4 mm HDPE liner (about 0.009 m2K/W) is a far larger resistance than the gas-side film (about
-  0.002 m2K/W at h = 600 W/m2K). The liner's ability to absorb heat (its conductivity and heat capacity together) sets the
-  heat flow, so a factor-of-four range in h_scale moves the answer by only about 1 K.
-- Consequence: for Type IV tanks, cited HDPE liner properties would reduce the uncertainty more than a better h
-  calibration. This finding depends on the +/-20 % wall range and on the h_scale band, which was calibrated on
-  Al-lined vessels.
+  Median Spearman correlation over the grid, by fill time:
+
+  | Fill time | h_scale | Liner k | Liner rho*cp | CFRP k | CFRP rho*cp |
+  |---|---|---|---|---|---|
+  | 2 min | 0.45 | 0.62 | 0.60 | 0.19 | 0.13 |
+  | 3 min | 0.43 | 0.62 | 0.58 | 0.29 | 0.18 |
+  | 5 min | 0.40 | 0.57 | 0.53 | 0.44 | 0.25 |
+  | 7.5 min | 0.36 | 0.50 | 0.48 | 0.57 | 0.31 |
+  | 10 min | 0.34 | 0.44 | 0.44 | 0.64 | 0.34 |
+
+  For fast fills (up to about 5 min) the liner dominates: the 4 mm HDPE liner (about 0.008 m2K/W) is a much larger
+  resistance than the gas-side film (about 0.002 m2K/W at h = 600 W/m2K). In 3 minutes heat penetrates roughly
+  sqrt(alpha t), about 7 mm, so the liner's ability to absorb heat sets the flow. In longer fills heat reaches the composite,
+  and CFRP through-thickness conductivity becomes the largest single factor. h_scale is third or fourth throughout: its
+  factor-of-four range moves the answer by about 1 K.
+- **This corrects the earlier finding.** With uncited values and +/-20 % ranges the liner led at every fill time: the
+  composite was about 3 % of the variance at 20 C / 3 min, and its median Spearman at 10 min was 0.47 (now 0.64). A likely
+  cause, not tested separately, is the uncited composite conductivity (0.70 W/m K). At the cited nominal 0.50 W/m K the
+  composite is a larger resistance, so it matters more once heat reaches it.
+- Consequence: narrowing the liner properties matters most for fast fills, CFRP through-thickness conductivity for slow
+  ones, and a better h calibration matters less than either. This depends on the cited ranges and on the h_scale band,
+  which was calibrated on Al-lined vessels.
 
 **Phase 2 limitations** (in addition to those above): one tank size and shape; linear pressure ramp (no J2601 ramp-rate
 tables or communication protocol); constant fuel temperature; no stratification or hot-soak; the Monte Carlo covers
-only the 2 MPa start; wall-property ranges are assumed, not taken from data.
+only the 2 MPa start; wall-property ranges span only three published sources (no measured data for these tanks);
+liner and composite thicknesses are generic.
 
 ## Run
 
@@ -201,7 +245,8 @@ only the 2 MPa start; wall-property ranges are assumed, not taken from data.
 
 ## Next
 
-1. Cite real HDPE liner and CFRP property values (now the dominant uncertainty for Type IV tanks).
-2. Test against JRC GasTeF Type IV data (19-40 L, 70 MPa, including pre-cooled fills) for a plastic-liner check.
+1. Test against JRC GasTeF Type IV data (19-40 L, 70 MPa, including pre-cooled fills) for a plastic-liner check. These
+   are the tanks behind two of the cited property sets, so the check would also constrain the wall properties.
+2. Cite liner and composite thicknesses for representative tanks.
 3. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
 4. Add the station side (pre-cooler duty, compression energy).

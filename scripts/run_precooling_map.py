@@ -6,8 +6,9 @@ Output quantity: the warmest constant fuel temperature that keeps peak gas tempe
 
 1. Deterministic map: every (ambient, initial pressure, fill time) grid point, calibrated h_scale, nominal wall.
 2. Monte Carlo at one initial pressure (default 2 MPa, the hottest case): h_scale log-uniform over the band the
-   calibration cannot rule out (results/h_scale_band.csv, written by scripts/validate_woodfield.py) and the four
-   wall properties uniform +/-20 %, Latin hypercube, the same samples at every grid point.
+   calibration cannot rule out (results/h_scale_band.csv, written by scripts/validate_woodfield.py) and the
+   four wall properties uniform over the span of cited sources (h2fill.tank.TYPE_IV_SOURCES); Latin hypercube,
+   the same samples at every grid point.
 
 Tank: single 125 L Type IV, L/D 2 (the baseline of the geometry study). Initial gas and wall at ambient.
 Run scripts/validate_woodfield.py first.
@@ -35,7 +36,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from h2fill import FillScenario, TankSpec, get_props  # noqa: E402
 from h2fill.precool import (  # noqa: E402
-    C0, J2601_T40_C, LO_FUEL_C, WALL_FACTORS, perturbed_tank, required_fuel_temp, sample_inputs,
+    C0, J2601_T40_C, LO_FUEL_C, WALL_FACTORS, WALL_RANGES, nominal_wall, required_fuel_temp, sample_inputs,
+    tank_with_properties,
 )
 
 AMB_C = [-40, -30, -20, -10, 0, 10, 20, 30, 40, 50]
@@ -65,7 +67,7 @@ def _init(backend):
 def _solve(task):
     """task: (key, amb_C, p0_MPa, fill_s, inputs dict). Runs in a worker process."""
     key, amb, p0, ft, x = task
-    tank = perturbed_tank(TankSpec(VOLUME_M3, LAM), **{k: x[k] for k in WALL_FACTORS})
+    tank = tank_with_properties(TankSpec(VOLUME_M3, LAM), **{k: x[k] for k in WALL_FACTORS})
     sc = FillScenario(T_amb=amb + C0, P0=p0 * 1e6, fill_time_s=ft)
     out = required_fuel_temp(tank, sc, _PROPS, h_scale=x["h_scale"])
     return key, dict(amb_C=amb, P0_MPa=p0, fill_s=ft, **x, **out)
@@ -185,7 +187,7 @@ def plot_mc(det, summ, amb, fills, p0, band, n, path):
     heat_panel(axes[2], t_mc, "T_fuel_max_P05_C", amb, fills, "Monte Carlo 5th percentile (95 % of cases OK)")
     add_colorbar(fig, axes)
     fig.suptitle(f"Uncertainty in required pre-cooling, initial pressure {p0:g} MPa: {n} samples, h_scale log-uniform "
-                 f"{band[0]:.1f}-{band[1]:.1f}, wall properties +/-20 %", x=0.01, ha="left", fontweight="bold")
+                 f"{band[0]:.1f}-{band[1]:.1f}, wall properties over cited range", x=0.01, ha="left", fontweight="bold")
     st = ["infeasible" if f > 0 else "none_needed" if n > 0 else "ok" for f, n in zip(summ.frac_infeasible, summ.frac_none_needed)]
     fig.text(0.01, -0.02, note(summ.T_fuel_max_P05_C.replace(-np.inf, np.nan), st), fontsize=8, color=INK2)
     fig.savefig(path, dpi=200, bbox_inches="tight")
@@ -236,7 +238,7 @@ def main() -> None:
     amb, p0s, fills = (QUICK["amb"], QUICK["p0"], QUICK["fill"]) if args.quick else (AMB_C, P0_MPA, FILL_S)
     n_samples = 16 if args.quick else args.n_samples
     tag = args.tag or ("_quick" if args.quick else "")
-    nominal = dict(h_scale=h_scale, **{k: 1.0 for k in WALL_FACTORS})
+    nominal = dict(h_scale=h_scale, **nominal_wall(TankSpec(VOLUME_M3, LAM)))
 
     tasks = [((a, p, f), a, p, f, nominal) for a in amb for p in p0s for f in fills]
     print(f"Deterministic map: {len(tasks)} grid points on {args.workers} workers")

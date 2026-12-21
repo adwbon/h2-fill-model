@@ -18,15 +18,29 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.stats import qmc
 
-from .tank import FillScenario, Layer, TankSpec, simulate
+from .tank import TYPE_IV_SOURCES, FillScenario, Layer, TankSpec, simulate
 
 C0 = 273.15
 LO_FUEL_C = -70.0  # coldest fuel temperature searched; J2601's coldest standard category (T40) is -40 C
 J2601_T40_C = -40.0
 
-# Monte Carlo inputs: names and ranges. h_scale bounds are filled in from the calibration profile at run time.
+# Monte Carlo inputs. h_scale bounds come from the calibration profile at run time. Wall properties are sampled as
+# absolute values (k in W/m/K, rho*cp in J/m3/K), uniform between the lowest and highest cited value
+# (tank.TYPE_IV_SOURCES). Only three sources, two describing the same tank: a span of the literature, not a
+# statistical distribution.
 WALL_FACTORS = ("liner_k", "liner_rhocp", "comp_k", "comp_rhocp")
-WALL_SPREAD = 0.20  # uniform +/-20 % on each wall property (typical values, not cited)
+
+
+def _span(layer: str, prop: str) -> tuple:
+    vals = []
+    for s in TYPE_IV_SOURCES.values():
+        k, rho, cp = s[layer]
+        vals.append(k if prop == "k" else rho * cp)
+    return (min(vals), max(vals))
+
+
+WALL_RANGES = {"liner_k": _span("liner", "k"), "liner_rhocp": _span("liner", "rhocp"),
+               "comp_k": _span("comp", "k"), "comp_rhocp": _span("comp", "rhocp")}
 
 
 def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, lo_C: float = LO_FUEL_C,
@@ -68,16 +82,30 @@ def perturbed_tank(base: TankSpec, liner_k=1.0, liner_rhocp=1.0, comp_k=1.0, com
                    comp=scaled_layer(base.comp, comp_k, comp_rhocp))
 
 
-def sample_inputs(n: int, h_bounds: tuple, seed: int = 20261126, wall_spread: float = WALL_SPREAD) -> dict:
-    """Latin-hypercube samples: h_scale log-uniform on ``h_bounds``, wall factors uniform on 1 +/- ``wall_spread``.
+def tank_with_properties(base: TankSpec, liner_k, liner_rhocp, comp_k, comp_rhocp) -> TankSpec:
+    """Tank with absolute wall properties (k in W/m/K, rho*cp in J/m3/K). Density is kept; cp carries rho*cp."""
+    return replace(base, liner=Layer(k=liner_k, rho=base.liner.rho, cp=liner_rhocp / base.liner.rho),
+                   comp=Layer(k=comp_k, rho=base.comp.rho, cp=comp_rhocp / base.comp.rho))
+
+
+def nominal_wall(base: TankSpec) -> dict:
+    return dict(liner_k=base.liner.k, liner_rhocp=base.liner.rho * base.liner.cp,
+                comp_k=base.comp.k, comp_rhocp=base.comp.rho * base.comp.cp)
+
+
+def sample_inputs(n: int, h_bounds: tuple, seed: int = 20261126, wall_ranges: dict = None) -> dict:
+    """Latin-hypercube samples: h_scale log-uniform on ``h_bounds``; each wall property uniform on its
+    ``wall_ranges`` interval (default WALL_RANGES, the span of the cited sources).
 
     Returns a dict of arrays, one entry per input, each of length n.
     """
+    wall_ranges = wall_ranges or WALL_RANGES
     u = qmc.LatinHypercube(d=1 + len(WALL_FACTORS), seed=seed).random(n)
     lo, hi = np.log(h_bounds[0]), np.log(h_bounds[1])
     out = {"h_scale": np.exp(lo + u[:, 0] * (hi - lo))}
     for j, name in enumerate(WALL_FACTORS, start=1):
-        out[name] = 1.0 - wall_spread + 2.0 * wall_spread * u[:, j]
+        a, b = wall_ranges[name]
+        out[name] = a + (b - a) * u[:, j]
     return out
 
 

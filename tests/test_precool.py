@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 from h2fill import AbelNoble, FillScenario, TankSpec, simulate
-from h2fill.precool import C0, h_scale_band, perturbed_tank, required_fuel_temp, sample_inputs
+from h2fill.precool import (C0, WALL_RANGES, h_scale_band, nominal_wall, perturbed_tank, required_fuel_temp,
+                            sample_inputs, tank_with_properties)
 
 P = AbelNoble()
 TANK = TankSpec(0.125)
@@ -38,8 +39,24 @@ def test_samples_respect_ranges_and_log_uniform_h():
     s = sample_inputs(400, (3.0, 12.0), seed=1)
     assert s["h_scale"].min() >= 3.0 and s["h_scale"].max() <= 12.0
     assert np.median(s["h_scale"]) == pytest.approx(6.0, rel=0.05)  # geometric mean of 3 and 12
-    for k in ("liner_k", "liner_rhocp", "comp_k", "comp_rhocp"):
-        assert 0.8 <= s[k].min() and s[k].max() <= 1.2
+    for k, (a, b) in WALL_RANGES.items():
+        assert a <= s[k].min() and s[k].max() <= b
+        assert s[k].max() - s[k].min() > 0.95 * (b - a)  # LHS covers the range
+
+
+def test_wall_ranges_span_the_cited_sources_and_contain_nominal():
+    assert WALL_RANGES["liner_k"] == pytest.approx((0.385, 0.51))
+    assert WALL_RANGES["comp_k"] == pytest.approx((0.50, 0.74))
+    nom = nominal_wall(TANK)
+    for k, (a, b) in WALL_RANGES.items():
+        assert a <= nom[k] <= b
+
+
+def test_tank_with_properties_sets_absolute_values():
+    t = tank_with_properties(TANK, liner_k=0.4, liner_rhocp=1.6e6, comp_k=0.7, comp_rhocp=1.9e6)
+    assert t.liner.k == 0.4 and t.liner.rho * t.liner.cp == pytest.approx(1.6e6)
+    assert t.comp.k == 0.7 and t.comp.rho * t.comp.cp == pytest.approx(1.9e6)
+    assert nominal_wall(tank_with_properties(TANK, **nominal_wall(TANK))) == pytest.approx(nominal_wall(TANK))
 
 
 def test_perturbed_tank_scales_only_the_requested_property():
