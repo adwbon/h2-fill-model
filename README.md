@@ -155,11 +155,13 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
   early in the fill, while the line cools down. Either correction would make the model predict hotter. For example,
   starting pre-cooled fill 1 entirely at 20 C, or making its inlet 10 K warmer, raises its error from +11 K to +23 K
   or +18 K. So 6-12 K is a lower bound under these assumptions.
-- **Likely causes, not tested:**
-  - heat sinks the 1-D wall leaves out: the tank's stainless-steel end bosses, and a thicker liner in the domes (the
-    same omission the Woodfield authors blamed for their over-prediction);
+- **Other candidate causes, not tested:**
   - wall properties outside the cited range;
+  - a thicker liner in the domes;
   - the measured average (five central thermocouples) running below the true mass-weighted mean.
+
+  The tank's stainless-steel end bosses were tested as a bounding study (next section): they can explain only part of
+  the gap.
 
   For context, the Ulster group reports a maximum deviation of 5 K for their lumped model (Molkov et al. 2019). That
   was a 250 s, 2-77 MPa fill of this tank from about 20 C (de Miguel et al. 2016), close to the repeat fills here, and
@@ -171,6 +173,37 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
   that margin for the 125 L generic tank is not quantified.
 - **The wall properties are not pinned down.** All three property sets over-predict, so the data cannot say which set
   is right without a fitted correction, and fitting one would break the no-retuning rule.
+
+### Can the end bosses explain it? A bounding study (`scripts/boss_bounding_study.py`)
+
+The 1-D wall ignores the tank's two stainless-steel end bosses. No published source gives their size, mass or
+gas-wetted area, so they cannot be added with cited values; choosing a size to match the data would be tuning. Instead
+the model has an optional boss heat sink (`TankSpec.boss_area`, `boss_heat_capacity`; off by default and in every
+result above), and the study asks how large it would have to be. The sink is deliberately generous: one node at uniform
+temperature, no internal conduction resistance, and the liner's gas-side h.
+
+The heat capacity is bounded by the vessel's published mass. The modelled liner and composite account for 22.5 kg of
+the 32.9 kg, leaving 10.4 kg for the bosses and everything else (for example thicker composite in the domes). If all of
+that were stainless steel the ceiling would be 5.2 kJ/K. Wetted area was swept from 0 to 0.166 m2, the area of both end
+domes together. Full results in `results/boss_bounding_study.csv`.
+
+| Boss heat capacity | Largest reduction in error | Errors left over the 7 cases | Wetted area needed to close the gap |
+|---|---|---|---|
+| 1.0 kJ/K (about 2 kg of steel) | 2.1-3.6 K | +3.6 to +9.4 K | not possible at any area |
+| 2.5 kJ/K (about 5 kg, half the spare mass) | 4.9-8.4 K | +0.5 to +6.3 K | not possible at any area |
+| 5.2 kJ/K (all spare mass as steel) | 9.2-15.7 K | -5.0 to +1.4 K (overshoots in five cases) | 0.016-0.042 m2 in five cases (3-8 % of the inner area); two cases never close |
+
+- **How much the bosses help depends on their mass, which is unknown.** A boss soon reaches the gas temperature, so
+  beyond about 0.01-0.02 m2 its heat capacity, not its wetted area, limits how much heat it takes. About 2 kg of steel
+  removes 2-4 K; about 5 kg removes 5-8 K. Neither closes the gap in any case.
+- **Only the extreme ceiling closes most cases, and not consistently.** It treats all the vessel's unaccounted mass as
+  perfectly conducting steel in full contact with the gas, which leaves nothing for the thicker dome composite. Even then
+  it needs a different wetted area for each fill (0.016-0.042 m2), and two pre-cooled fills keep +1.3 to +1.4 K at any
+  area. A single boss geometry cannot fit the pattern.
+- **Conclusion: the bosses can explain part of the Type IV over-prediction (roughly 2-8 K, depending on their unknown
+  mass) but not all of it.** No boss within the vessel's mass budget closes every case with one geometry. The rest needs
+  another explanation from the list above. Boss geometry, or measured boss temperatures together with boss masses, would
+  settle it.
 
 ## Geometry study (`scripts/run_geometry_study.py`)
 
@@ -311,6 +344,7 @@ liner and composite thicknesses are generic.
     pip install -r requirements.txt
     python scripts/validate_woodfield.py        # calibrates h_scale, writes the h_scale band, results + figures
     python scripts/validate_jrc_type4.py        # blind Type IV check (needs the h_scale results above)
+    python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
     python scripts/run_precooling_map.py        # Phase 2; about 1 h on 8 cores (--quick for a smoke test,
                                                 #   --plot-only to redraw figures from saved results)
@@ -318,10 +352,11 @@ liner and composite thicknesses are generic.
 
 ## Next
 
-1. Find the source of the Type IV over-prediction:
-   - add the end bosses (and a thicker dome liner) as a lumped heat sink, from published dimensions;
+1. Find the rest of the Type IV over-prediction (the bosses explain roughly 2-8 K of 6-12 K, depending on their mass):
    - digitize the de Miguel et al. (2016) time series (open-access figure in Xie et al. 2023) to compare the whole
-     transient, not only the end point.
+     transient, not only the end point; the shape of the error over time would separate a wall heat sink from a
+     measurement offset;
+   - look for published boss geometry or boss temperature data for this tank.
 2. Cite liner and composite thicknesses for representative tanks (the JRC tank's liner is 2.7 mm, against the generic
    4 mm used in the geometry study and Phase 2).
 3. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.

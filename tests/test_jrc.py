@@ -46,3 +46,17 @@ def test_precooled_data_load_and_derived_columns():
     assert np.all(d.T_final_C > d.T_initial_C)  # fills heat the gas even with -30 C fuel
     r = jrc.load_repeat()
     assert r["T_final_C"] == (86.9, 2.9) and r["fill_time_s"][0] == 253
+
+
+def test_boss_heat_sink_is_off_by_default_and_cools_when_on():
+    from dataclasses import replace
+    t = TankSpec(0.03)
+    sc = FillScenario(fill_time_s=200.0)
+    off = simulate(t, sc, props=P, h_scale=5.0)
+    zero_cap = simulate(replace(t, boss_area=0.01), sc, props=P, h_scale=5.0)  # area without capacity: still off
+    small = simulate(replace(t, boss_area=0.005, boss_heat_capacity=1000.0), sc, props=P, h_scale=5.0)
+    large = simulate(replace(t, boss_area=0.005, boss_heat_capacity=5000.0), sc, props=P, h_scale=5.0)
+    assert zero_cap.T_gas_final == pytest.approx(off.T_gas_final, abs=1e-6)
+    assert large.T_gas_final < small.T_gas_final < off.T_gas_final
+    # the boss absorbs heat, so the tank holds more gas at the same end pressure
+    assert large.m_final > off.m_final

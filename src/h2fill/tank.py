@@ -82,6 +82,12 @@ class TankSpec:
     comp: Layer = field(default_factory=lambda: CFRP_RADIAL)
     area_in: Optional[float] = None  # m2, optional override
     planar: bool = False
+    # Optional lumped metal heat sink for the end bosses (off by default). Total gas-wetted area (m2) and total heat
+    # capacity (J/K). The boss is one node at uniform temperature, exchanging heat with the gas at the same h as the
+    # liner, with no internal conduction resistance and no loss to ambient. That overstates how fast a real boss
+    # absorbs heat, so it is meant for bounding studies, not as a calibrated sub-model.
+    boss_area: float = 0.0
+    boss_heat_capacity: float = 0.0
 
     @property
     def D(self) -> float:
@@ -259,18 +265,20 @@ def simulate(
         return h_scale * (h_n ** 3 + h_f ** 3) ** (1.0 / 3.0)
 
     last = {"mdot": 0.0}
+    has_boss = tank.boss_area > 0.0 and tank.boss_heat_capacity > 0.0
 
     def make_rhs(filling: bool, full: bool = False):
         def rhs(t, y):
             Tg, m = y[0], y[1]
-            Tw = y[2:]
+            Tw = y[2:2 + N]
             rho = m / V
             P = props.P(Tg, rho)
             cv = props.cv(Tg, rho)
 
             h = h_conv(Tg, Tw[0], rho, P, last["mdot"] if filling else 0.0, filling)
             Q = (Tg - Tw[0]) / (1.0 / (h * A) + R_half0)
-            b0 = -Q / (m * cv)
+            Q_boss = h * tank.boss_area * (Tg - y[2 + N]) if has_boss else 0.0
+            b0 = -(Q + Q_boss) / (m * cv)
 
             if filling:
                 u = props.u(Tg, rho)
@@ -296,14 +304,16 @@ def simulate(
             dTw = (flow[:-1] - flow[1:]) / C
 
             out = np.empty_like(y)
-            out[0], out[1], out[2:] = dTg, mdot, dTw
+            out[0], out[1], out[2:2 + N] = dTg, mdot, dTw
+            if has_boss:
+                out[2 + N] = Q_boss / tank.boss_heat_capacity
             return out
 
         return rhs
 
     T0 = sc.T_amb if sc.T_init is None else sc.T_init
     rho0 = props.rho_PT(P0, T0)
-    y0 = np.concatenate([[T0, rho0 * V], np.full(N, T0)])
+    y0 = np.concatenate([[T0, rho0 * V], np.full(N, T0), [T0] if has_boss else []])
 
     n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
     t1 = np.linspace(t_start, t_end, n1)
