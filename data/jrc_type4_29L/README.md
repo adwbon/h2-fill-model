@@ -1,0 +1,31 @@
+# JRC GasTeF fills of a 29 L Type IV tank (transcribed tables)
+
+Values are transcribed by hand from tables in an open-access paper (CC BY 3.0); nothing is digitized from figures.
+
+**Source:** B. Acosta, P. Moretto, N. de Miguel, R. Ortiz, F. Harskamp, C. Bonato, "JRC reference data from
+experiments of on-board hydrogen tanks fast filling", *Int. J. Hydrogen Energy* 39 (2014) 20531-20537,
+doi:10.1016/j.ijhydene.2014.03.227. Open access under CC BY 3.0.
+
+- `repeat_fills.csv`: Table 3, statistics of 12 repeat fills of the 29 L Type IV tank, 2-76.9 MPa at an average
+  pressure ramp rate of 17.8 MPa/min, hydrogen not pre-cooled. Temperatures are tank-averaged gas temperatures.
+  The paper does not give the inlet (delivery) gas temperature for these tests.
+- `precooled_fills.csv`: Table 5, fills with hydrogen pre-cooled to about -30 C, initial pressure 2 MPa. SoC was
+  computed by the authors "using the equation in the SAE J2601" from end pressure and temperature; the final gas
+  temperature is not tabulated.
+
+The paper states that all tests were made with the tank's containment sleeve "maintained at room temperature"
+(conference version, ICHS 2013), but gives no number.
+
+## Tank (from Table 1 of the same paper, plus wall thicknesses from a second source)
+
+| Quantity | Value | Source |
+|---|---|---|
+| Storage volume at 70 MPa | 28.9 L | Acosta et al. 2014, Table 1 |
+| Internal / external diameter | 230 / 279 mm | Acosta et al. 2014, Table 1 |
+| External length | 827 mm | Acosta et al. 2014, Table 1 |
+| Liner | HDPE, 2.7 mm | Xie, Makarov, Kashkarov & Molkov, *Hydrogen* 4 (2023) 1001-1021, doi:10.3390/hydrogen4040058, Table 1 |
+| Composite shell | glass and carbon fibre epoxy, 21.8 mm | same |
+| Inlet orifice | 3 mm | Acosta et al. 2014 |
+
+The two wall thicknesses add to 24.5 mm, which matches (279 - 230) / 2. Wall thermal properties for this tank are in
+`h2fill.tank.TYPE_IV_SOURCES` (Molkov et al. 2019 and Melideo & Desideri 2024 both give sets for it).

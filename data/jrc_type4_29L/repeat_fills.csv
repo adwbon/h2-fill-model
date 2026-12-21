@@ -1,0 +1,7 @@
+quantity,mean,sd
+fill_time_s,253,1.4
+P_initial_MPa,1.99,0.36
+P_final_MPa,76.89,0.91
+T_initial_C,11.2,3.7
+T_final_C,86.9,2.9
+dT_C,75.6,0.9

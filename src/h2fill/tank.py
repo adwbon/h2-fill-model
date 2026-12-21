@@ -117,7 +117,7 @@ TempInput = Union[float, Callable[[float], float], tuple]
 
 @dataclass
 class FillScenario:
-    T_amb: float = 293.15  # K; also initial gas and wall temperature
+    T_amb: float = 293.15  # K; outside air, and initial gas and wall temperature unless T_init is given
     T_fuel: TempInput = 233.15  # K constant, or callable t(s)->K, or (t_array, T_array)
     P0: float = 2e6  # Pa initial tank pressure
     P_final: float = P_NWP
@@ -126,6 +126,7 @@ class FillScenario:
     T_limit: float = 358.15  # K (85 C)
     p_schedule: Optional[tuple] = None  # (t_array_s, P_array_Pa): measured pressure history
     t_after: float = 0.0  # s of hold (no flow) simulated after the fill ends
+    T_init: Optional[float] = None  # K; initial gas and wall temperature if different from T_amb
 
 
 @dataclass
@@ -300,8 +301,9 @@ def simulate(
 
         return rhs
 
-    rho0 = props.rho_PT(P0, sc.T_amb)
-    y0 = np.concatenate([[sc.T_amb, rho0 * V], np.full(N, sc.T_amb)])
+    T0 = sc.T_amb if sc.T_init is None else sc.T_init
+    rho0 = props.rho_PT(P0, T0)
+    y0 = np.concatenate([[T0, rho0 * V], np.full(N, T0)])
 
     n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
     t1 = np.linspace(t_start, t_end, n1)
