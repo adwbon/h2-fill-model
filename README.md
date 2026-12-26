@@ -324,6 +324,35 @@ variants in `results/validation_hytransfer.csv`.
   fuel was probably warmer early in the fill, which would raise the prediction. The interface sensor is a single point
   near the top, in a gradient of roughly 5 K per mm, so its 8 g/s value deserves less weight.
 
+## Do temperature-dependent wall properties explain it? (`scripts/wall_temperature_dependence.py`)
+
+**No.** An earlier version of this README listed this as a leading candidate, because polyethylene stores about 30 % more heat
+per degree at 80 C than at 25 C. That was only half the story: its conductivity falls as it warms, and the two effects nearly
+cancel. Published curves (NIST calorimetry for polyethylene, measured carbon/epoxy; sources in
+`data/wall_temperature_dependence/README.md`) were applied on top of each tank's own cited constants. Nothing was fitted, and
+the primary combination was fixed before the first run. Mean error in final gas temperature (K), primary property sets:
+
+| Wall properties | JRC 29 L, ten fills | HyTransfer 36 L, three fills | HyTransfer interface, 2 and 8 g/s |
+|---|---|---|---|
+| Constant (used everywhere else) | +4.9 | +4.7 | +4.7, +8.8 |
+| **All vary with temperature (primary)** | **+5.0** | **+4.6** | **+3.4, +6.6** |
+| Liner heat capacity only | +4.3 | +4.3 | +4.4, +8.1 |
+| Conductivities only | +5.8 | +5.1 | +4.1, +7.4 |
+| All, liner conductivity held constant | +3.9 | +4.1 | +3.9, +7.8 |
+| All, liner conductivity rising (most favourable) | +2.5 | +3.5 | +4.6, +9.5 |
+| All, constants taken as 50 C values instead of 25 C | +5.3 | +5.3 | +5.2, +8.9 |
+
+- **The gas error barely moves,** by at most 0.5 K on any of the 13 fills. The interface error improves by 1.3 and 2.3 K but
+  stays large.
+- **The most favourable case is not enough either.** One source reports liner conductivity rising with temperature, against
+  the majority. Using it leaves +2.5 and +3.5 K and makes the 8 g/s interface worse.
+- **Main uncertainty: the reference temperature.** No tank paper says at what temperature its constants apply. I assumed 25 C;
+  assuming 50 C makes the error slightly larger, so this does not rescue the idea.
+- **Other results are unaffected.** The 1-tank and 8-tank peaks in the geometry study move by less than 0.05 K, and the Type
+  III calibration case by 0.2 K (`h_scale` was not re-calibrated). The option therefore stays off in every other result.
+
+Figure: `figures/fig10_wall_temperature_dependence.png`; all variants in `results/wall_temperature_dependence.csv`.
+
 ## Geometry study (`scripts/run_geometry_study.py`)
 
 125 L total storage (about 5 kg H2 at 70 MPa), 3 min fill 2 to 70 MPa, -40 C fuel, 20 C ambient, using the calibrated `h_scale`.
@@ -466,6 +495,7 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
     python scripts/validate_jrc_transient.py    # the same tank, two time-resolved fills
     python scripts/validate_jrc_equilibrium.py  # the same tank, ten fills from thermal equilibrium
     python scripts/validate_hytransfer.py       # a second Type IV tank (36 L)
+    python scripts/wall_temperature_dependence.py  # both tanks with temperature-dependent wall properties
     python scripts/wall_thickness_sensitivity.py  # generic wall against published dimensions
     python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
@@ -475,8 +505,8 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
 
 ## Next
 
-1. Explain the 3-6 K Type IV over-prediction, now seen on two tanks. The remaining candidates are heat stored in the bosses
-   and domes, which the 1-D wall leaves out, and temperature-dependent wall properties (HDPE heat capacity rises with
-   temperature; the model uses constants).
+1. Explain the 3-6 K Type IV over-prediction, now seen on two tanks. Temperature-dependent wall properties are ruled out as
+   the main cause (see above), as are convection and a more conductive liner. What is left is mainly heat stored in the
+   bosses and domes, which the 1-D wall leaves out, and the uncertainty in the published wall constants themselves.
 2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
 3. Add the station side (pre-cooler duty, compression energy).

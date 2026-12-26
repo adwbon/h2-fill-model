@@ -39,6 +39,10 @@ class Layer:
     k: float  # W/m/K
     rho: float  # kg/m3
     cp: float  # J/kg/K
+    # Optional temperature dependence: multipliers on k and cp as functions of an array of temperatures (K). None (the
+    # default, used in every main result) keeps the property constant. See h2fill.wallprops.
+    k_factor: Optional[Callable] = None
+    cp_factor: Optional[Callable] = None
 
 
 # Generic Type IV wall: the values used by Kuroki et al. (2023), stated there to be close to those set in
@@ -238,6 +242,28 @@ def simulate(
     R_half0 = Rcond(faces[0], rc[0], k[0])
     G_out = 1.0 / (Rcond(rc[-1], faces[-1], k[-1]) + 1.0 / (sc.h_ext * R_outer_area))
 
+    # Temperature-dependent wall (optional): conductances and capacities are re-evaluated from the node temperatures.
+    varies = any(f is not None for la in layers for f in (la.k_factor, la.cp_factor))
+    R_in_half = np.array([Rcond(faces[i], rc[i], k[i]) for i in range(N)])
+    R_out_half = np.array([Rcond(rc[i], faces[i + 1], k[i]) for i in range(N)])
+
+    def factors(Tw, which):
+        f = np.ones(N)
+        for i, la in enumerate(layers):
+            fn = getattr(la, which)
+            if fn is not None:
+                f[lid == i] = fn(Tw[lid == i])
+        return f
+
+    def wall(Tw):
+        """Inner half-node resistance, node-to-node conductances, outer conductance, node heat capacities."""
+        if not varies:
+            return R_half0, Gc, G_out, C
+        fk = factors(Tw, "k_factor")
+        r_in, r_out = R_in_half / fk, R_out_half / fk
+        return (r_in[0], 1.0 / (r_out[:-1] + r_in[1:]), 1.0 / (r_out[-1] + 1.0 / (sc.h_ext * R_outer_area)),
+                C * factors(Tw, "cp_factor"))
+
     # ---- pressure schedule -------------------------------------------------------------------
     if sc.p_schedule is not None:
         ts, Ps = np.asarray(sc.p_schedule[0], float), np.asarray(sc.p_schedule[1], float)
@@ -278,7 +304,8 @@ def simulate(
             cv = props.cv(Tg, rho)
 
             h = h_conv(Tg, Tw[0], rho, P, last["mdot"] if filling else 0.0, filling)
-            Q = (Tg - Tw[0]) / (1.0 / (h * A) + R_half0)
+            R0, Gn, Go, Cn = wall(Tw)
+            Q = (Tg - Tw[0]) / (1.0 / (h * A) + R0)
             Q_boss = h * tank.boss_area * (Tg - y[2 + N]) if has_boss else 0.0
             b0 = -(Q + Q_boss) / (m * cv)
 
@@ -301,9 +328,9 @@ def simulate(
 
             flow = np.empty(N + 1)
             flow[0] = Q
-            flow[1:N] = (Tw[:-1] - Tw[1:]) * Gc
-            flow[N] = (Tw[-1] - sc.T_amb) * G_out
-            dTw = (flow[:-1] - flow[1:]) / C
+            flow[1:N] = (Tw[:-1] - Tw[1:]) * Gn
+            flow[N] = (Tw[-1] - sc.T_amb) * Go
+            dTw = (flow[:-1] - flow[1:]) / Cn
 
             out = np.empty_like(y)
             out[0], out[1], out[2:2 + N] = dTg, mdot, dTw
@@ -345,9 +372,11 @@ def simulate(
     Tg = Y_all[0]
     m = Y_all[1]
     i = n_liner - 1  # last liner node; the interface lies between it and the first composite node
-    g_a, g_b = 1.0 / Rcond(rc[i], faces[i + 1], k[i]), 1.0 / Rcond(faces[i + 1], rc[i + 1], k[i + 1])
+    fk = np.array([factors(Y_all[2:2 + N, j], "k_factor") for j in range(n_tot)]).T
+    g_a, g_b = fk[i] / R_out_half[i], fk[i + 1] / R_in_half[i + 1]
     T_if = (g_a * Y_all[2 + i] + g_b * Y_all[3 + i]) / (g_a + g_b)
-    T_out = Y_all[1 + N] - (Y_all[1 + N] - sc.T_amb) * G_out * Rcond(rc[-1], faces[-1], k[-1])
+    r_last = R_out_half[-1] / fk[-1]
+    T_out = Y_all[1 + N] - (Y_all[1 + N] - sc.T_amb) * r_last / (r_last + 1.0 / (sc.h_ext * R_outer_area))
     m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V
     j = int(np.argmax(Tg))
     return FillResult(
