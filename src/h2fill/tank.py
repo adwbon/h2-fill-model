@@ -172,6 +172,9 @@ class FillResult:
     t_fill_end: float = 0.0
     T_interface: Optional[np.ndarray] = None  # liner/composite interface
     T_outer: Optional[np.ndarray] = None  # outer surface
+    Q_wall: Optional[np.ndarray] = None  # W, heat flow from the gas into the wall(s)
+    Q_boss: Optional[np.ndarray] = None  # W, heat flow from the gas into the optional boss
+    T_boss: Optional[np.ndarray] = None  # only when the tank has a boss
 
 
 # --------------------------------------------------------------------------- model
@@ -375,7 +378,7 @@ def simulate(
                 dTg = b0
 
             if full:
-                return P, mdot, h
+                return P, mdot, h, Q, Q_boss
 
             out = np.empty_like(y)
             out[0], out[1], out[2:2 + NW] = dTg, mdot, np.concatenate([d for _, d in parts])
@@ -409,10 +412,10 @@ def simulate(
     n_tot = T_all.size
     P = np.empty(n_tot)
     mdot = np.empty(n_tot)
-    hc = np.empty(n_tot)
+    hc, Qw, Qb = np.empty(n_tot), np.empty(n_tot), np.empty(n_tot)
     last["mdot"] = 0.0
     for j in range(n_tot):
-        P[j], mdot[j], hc[j] = make_rhs(bool(fill_mask[j]), full=True)(T_all[j], Y_all[:, j])
+        P[j], mdot[j], hc[j], Qw[j], Qb[j] = make_rhs(bool(fill_mask[j]), full=True)(T_all[j], Y_all[:, j])
 
     Tg = Y_all[0]
     m = Y_all[1]
@@ -437,6 +440,9 @@ def simulate(
         t_fill_end=float(t_end),
         T_interface=T_if,
         T_outer=T_out,
+        Q_wall=Qw,
+        Q_boss=Qb,
+        T_boss=Y_all[2 + NW] if has_boss else None,
     )
 
 
