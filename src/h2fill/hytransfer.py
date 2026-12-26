@@ -47,10 +47,11 @@ BOSS_AREA_SHARE = 0.05  # "the surface of the bosses is only 5% of the wall surf
 BOSS_HEAT_SHARE = 0.23  # "On average through the filling, the flux passing through the bosses is 23% of the total"
 
 
-def measured_layers() -> tuple:
+def measured_layers(folder: Path = DATA) -> tuple:
     """Liner and composite with the temperature-dependent properties measured on this tank (Table 3, 23-100 C). Mass is
-    conserved, so density stays at its 23 C value. End values are held outside the measured range."""
-    d = pd.read_csv(DATA / "measured_wall_properties.csv")
+    conserved, so density stays at its 23 C value. End values are held outside the measured range. ``folder`` selects the
+    tank (the 40 L Type III tank of the same table has its own data folder)."""
+    d = pd.read_csv(folder / "measured_wall_properties.csv")
     out = []
     for name in ("liner", "composite"):
         q = d[d.layer == name]
