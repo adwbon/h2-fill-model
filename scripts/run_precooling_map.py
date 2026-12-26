@@ -10,6 +10,8 @@ Output quantity: the warmest constant fuel temperature that keeps peak gas tempe
    four wall properties uniform over the span of cited sources (h2fill.tank.TYPE_IV_SOURCES); Latin hypercube,
    the same samples at every grid point.
 
+Every fill stops at 70 MPa or at 100 % state of charge, whichever comes first.
+
 Tank: single 125 L Type IV, L/D 2 (the baseline of the geometry study). Initial gas and wall at ambient.
 Run scripts/validate_woodfield.py first.
 
@@ -71,7 +73,7 @@ def _solve(task):
     """task: (key, amb_C, p0_MPa, fill_s, inputs dict). Runs in a worker process."""
     key, amb, p0, ft, x, guess = task
     tank = tank_with_properties(TankSpec(VOLUME_M3, LAM), **{k: x[k] for k in WALL_FACTORS})
-    sc = FillScenario(T_amb=amb + C0, P0=p0 * 1e6, fill_time_s=ft)
+    sc = FillScenario(T_amb=amb + C0, P0=p0 * 1e6, fill_time_s=ft, soc_stop=1.0)
     out = required_fuel_temp(tank, sc, _PROPS, h_scale=x["h_scale"], guess_C=guess)
     return key, dict(amb_C=amb, P0_MPa=p0, fill_s=ft, **x, **out)
 
@@ -94,7 +96,7 @@ def summarise_mc(mc: pd.DataFrame) -> pd.DataFrame:
         v = g.T_fuel_max_C.fillna(-np.inf).values
         row = dict(amb_C=amb, P0_MPa=p0, fill_s=ft, n=len(g),
                    frac_ok=float((g.status == "ok").mean()), frac_none_needed=float((g.status == "none_needed").mean()),
-                   frac_infeasible=float((g.status == "infeasible").mean()), frac_soc_over_100=float((g.soc > 1.0).mean()))
+                   frac_infeasible=float((g.status == "infeasible").mean()), frac_soc_over_100=float((g.soc > 1.0 + 1e-6).mean()))
         for q in (5, 50, 95):
             row[f"T_fuel_max_P{q:02d}_C"] = float(np.percentile(v, q, method="inverted_cdf"))
         ok = g[g.status == "ok"]
@@ -260,7 +262,7 @@ def main() -> None:
     det.to_csv(ROOT / "results" / f"precooling_map{tag}.csv", index=False)
     pd.set_option("display.width", 200)
     print(det.pivot_table(index=["P0_MPa", "amb_C"], columns="fill_s", values="T_fuel_max_C").round(1).to_string())
-    print("status counts:", det.status.value_counts().to_dict(), "| SOC > 100 %:", int((det.soc > 1).sum()))
+    print("status counts:", det.status.value_counts().to_dict(), "| stopped at 100 % SOC:", int(det.stopped_at_soc.sum()))
     plot_map(det, amb, p0s, fills, h_scale, ROOT / "figures" / f"fig5_precooling_map{tag}.png")
 
     if args.skip_mc:
@@ -274,6 +276,7 @@ def main() -> None:
              for a in amb for f in fills for i in range(n_samples)]
     print(f"Monte Carlo: {len(amb) * len(fills)} points x {n_samples} samples = {len(tasks)} solves")
     mc = run_pool(tasks, args.backend, args.workers, "MC")
+    mc = mc.drop(columns=["P_end_MPa", "t_end_s", "stopped_at_soc"])
     mc.insert(0, "sample", np.tile(np.arange(n_samples), len(amb) * len(fills)))
     mc.to_csv(ROOT / "results" / f"precooling_mc_samples{tag}.csv", index=False)
     summ = summarise_mc(mc)

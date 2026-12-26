@@ -597,7 +597,7 @@ The validation, and therefore h_scale, is unaffected: the Woodfield vessels use 
 Question: how cold must the fuel be to keep the gas at or below 85 C, across ambient temperature, initial tank pressure
 and fill time, and how sure is that answer?
 
-**Set-up.** Single 125 L Type IV tank (L/D 2, the geometry-study baseline), linear pressure ramp to 70 MPa, gas and wall
+**Set-up.** Single 125 L Type IV tank (L/D 2, the geometry-study baseline), linear pressure ramp to 70 MPa (or 100 % state of charge, if reached first), gas and wall
 starting at ambient. For each point the model finds the warmest constant fuel temperature that keeps peak gas
 temperature at or below 85 C. "None" means fuel at ambient temperature already meets the limit.
 Grid: ambient -40 to 50 C (10 K steps) x initial pressure 2 / 5 / 10 / 20 MPa x fill time 2 / 3 / 5 / 7.5 / 10 min
@@ -611,8 +611,12 @@ Grid: ambient -40 to 50 C (10 K steps) x initial pressure 2 / 5 / 10 / 20 MPa x 
 - Initial pressure matters as much as fill time. At 20 C ambient and 3 min: -13.2 C fuel from 2 MPa, -9.4 C from 5 MPa,
   -1.6 C from 10 MPa, and none from 20 MPa.
 - Every fill that ends exactly at the limit ends at 85 C and 70 MPa, so at 85.6 % state of charge (SOC). Colder fuel
-  than the map value gives a fuller tank. At four points (-40 C ambient, 20 MPa start) the fixed 70 MPa end pressure
-  gives SOC slightly above 100 % (up to 102 %); a real fill would stop earlier. These are flagged in the CSV.
+  than the map value gives a fuller tank.
+- **Fills stop at 70 MPa or at 100 % SOC, whichever comes first** (`FillScenario.soc_stop`). Only four points reach 100 % first, all
+  at -40 C ambient from 20 MPa in 3 to 10 min. They stop at 67.7-69.9 MPa, up to 27 s early. Before this stop was added they
+  ran on to as much as 102 %. None of them needs pre-cooling, so no fuel temperature in the map changed. The Monte Carlo was
+  not rerun: its fullest sample reaches 97.6 %. The stop assumes the station knows the SOC exactly; a real one estimates it
+  from pressure and temperature signals.
 
 **Do not read this as "-40 C pre-cooling is more than needed".** The map is warmer than the -40 C fuel used for the
 fastest standard fills. Several things the model leaves out push the other way:
@@ -729,5 +733,5 @@ independently; wall thickness is not varied in the Monte Carlo (it matters by at
 
 1. Explain why the 40 L tank's measurements do not close an energy balance, and the 29 L tank's remaining error. Most useful would be
    an in-tank pressure or mass-flow record, averaged temperatures for EXP01/EXP02, or the 40 L tank's wall drawing.
-2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
+2. Add a stratification or hot-spot margin.
 3. Add the station side (pre-cooler duty, compression energy).

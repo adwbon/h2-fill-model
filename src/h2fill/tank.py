@@ -157,6 +157,9 @@ class FillScenario:
     p_schedule: Optional[tuple] = None  # (t_array_s, P_array_Pa): measured pressure history
     t_after: float = 0.0  # s of hold (no flow) simulated after the fill ends
     T_init: Optional[float] = None  # K; initial gas and wall temperature if different from T_amb
+    # Stop the fill early once the state of charge (gas density over that at 70 MPa and 15 C) reaches this value, e.g. 1.0.
+    # None (the default, used by every validation and by the geometry study) always fills to the final pressure.
+    soc_stop: Optional[float] = None
 
 
 @dataclass
@@ -176,6 +179,7 @@ class FillResult:
     mdot_peak: float
     backend: str
     t_fill_end: float = 0.0
+    stopped_at_soc: bool = False  # the fill ended at sc.soc_stop, before the final pressure
     T_interface: Optional[np.ndarray] = None  # liner/composite interface
     T_outer: Optional[np.ndarray] = None  # outer surface
     Q_wall: Optional[np.ndarray] = None  # W, heat flow from the gas into the wall(s)
@@ -418,14 +422,30 @@ def simulate(
 
     n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
     t1 = np.linspace(t_start, t_end, n1)
-    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=t1, rtol=rtol, atol=1e-8)
+    m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V  # mass at 100 % state of charge
+    full_event = None
+    if sc.soc_stop is not None:
+        if y0[1] >= sc.soc_stop * m_ref:
+            raise ValueError("the tank already starts at or above soc_stop")
+
+        def full_event(t, y):
+            return y[1] - sc.soc_stop * m_ref
+
+        full_event.terminal, full_event.direction = True, 1.0
+    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=t1, rtol=rtol, atol=1e-8, events=full_event)
     if not sol1.success:
         raise RuntimeError(f"integration failed: {sol1.message}")
-    T_all, Y_all, fill_mask = sol1.t, sol1.y, np.ones(sol1.t.size, bool)
+    T_all, Y_all = sol1.t, sol1.y
+    stopped = sol1.status == 1
+    if stopped:  # end the record exactly where the fill stopped
+        t_end = float(sol1.t_events[0][-1])
+        keep = T_all < t_end
+        T_all, Y_all = np.append(T_all[keep], t_end), np.column_stack([Y_all[:, keep], sol1.y_events[0][-1]])
+    fill_mask = np.ones(T_all.size, bool)
 
     if sc.t_after > 0:
         t2 = np.linspace(t_end, t_end + sc.t_after, max(n_out - n1, 50) + 1)[1:]
-        sol2 = solve_ivp(make_rhs(False), (t_end, t_end + sc.t_after), sol1.y[:, -1], method="BDF",
+        sol2 = solve_ivp(make_rhs(False), (t_end, t_end + sc.t_after), Y_all[:, -1], method="BDF",
                          t_eval=t2, rtol=rtol, atol=1e-8)
         if not sol2.success:
             raise RuntimeError(f"hold-phase integration failed: {sol2.message}")
@@ -444,7 +464,6 @@ def simulate(
     Tg = Y_all[0]
     m = Y_all[1]
     T_if, T_out = main.interface_and_outer(Y_all[2:2 + N], sc.T_amb)
-    m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V
     j = int(np.argmax(Tg))
     return FillResult(
         t=T_all,
@@ -462,6 +481,7 @@ def simulate(
         mdot_peak=float(np.max(mdot)),
         backend=props.name,
         t_fill_end=float(t_end),
+        stopped_at_soc=stopped,
         T_interface=T_if,
         T_outer=T_out,
         Q_wall=Qw,

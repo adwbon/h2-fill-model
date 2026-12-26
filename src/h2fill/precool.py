@@ -7,8 +7,8 @@ peak gas temperature at or below the 85 C limit. Each solve reports one of three
 * ``none_needed``  fuel at ambient temperature (no pre-cooling) already stays under the limit
 * ``infeasible``   even fuel at ``lo_C`` overshoots the limit (a slower fill or lower final pressure is needed)
 
-The final pressure is held at the scenario value (70 MPa by default), so a cold fill can end above 100 % state
-of charge; the SOC at the solution is returned so such cases can be flagged rather than hidden.
+A cold fill to the scenario's final pressure (70 MPa by default) can pass 100 % state of charge. Set ``sc.soc_stop`` to end the
+fill there, as a station would. The SOC, pressure and time at the end of the solution's fill are returned.
 """
 from __future__ import annotations
 
@@ -43,6 +43,12 @@ WALL_RANGES = {"liner_k": _span("liner", "k"), "liner_rhocp": _span("liner", "rh
                "comp_k": _span("comp", "k"), "comp_rhocp": _span("comp", "rhocp")}
 
 
+def _end(r) -> dict:
+    """State at the end of the fill (before any hold)."""
+    i = int(np.searchsorted(r.t, r.t_fill_end))
+    return dict(soc=r.soc, P_end_MPa=float(r.P[min(i, len(r.P) - 1)]) / 1e6, t_end_s=r.t_fill_end, stopped_at_soc=r.stopped_at_soc)
+
+
 def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, lo_C: float = LO_FUEL_C,
                        xtol: float = 0.05, guess_C: float | None = None, guess_width: float = 3.0) -> dict:
     """Warmest fuel temperature (C) meeting ``sc.T_limit``, with status, SOC and peak temperature at the solution.
@@ -69,16 +75,16 @@ def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, 
         if a < b and f(a) < 0 < f(b):
             Tf = brentq(f, a, b, xtol=xtol)
             r = run(Tf)
-            return dict(T_fuel_max_C=Tf - C0, status="ok", soc=r.soc, T_gas_max_C=r.T_gas_max - C0)
+            return dict(T_fuel_max_C=Tf - C0, status="ok", T_gas_max_C=r.T_gas_max - C0, **_end(r))
     r_hi = run(hi_K)
     if r_hi.T_gas_max <= sc.T_limit:
-        return dict(T_fuel_max_C=hi_K - C0, status="none_needed", soc=r_hi.soc, T_gas_max_C=r_hi.T_gas_max - C0)
+        return dict(T_fuel_max_C=hi_K - C0, status="none_needed", T_gas_max_C=r_hi.T_gas_max - C0, **_end(r_hi))
     r_lo = run(lo_K)
     if r_lo.T_gas_max > sc.T_limit:
-        return dict(T_fuel_max_C=np.nan, status="infeasible", soc=r_lo.soc, T_gas_max_C=r_lo.T_gas_max - C0)
+        return dict(T_fuel_max_C=np.nan, status="infeasible", T_gas_max_C=r_lo.T_gas_max - C0, **_end(r_lo))
     Tf = brentq(f, lo_K, hi_K, xtol=xtol)
     r = run(Tf)
-    return dict(T_fuel_max_C=Tf - C0, status="ok", soc=r.soc, T_gas_max_C=r.T_gas_max - C0)
+    return dict(T_fuel_max_C=Tf - C0, status="ok", T_gas_max_C=r.T_gas_max - C0, **_end(r))
 
 
 def scaled_layer(layer: Layer, k_factor: float, rhocp_factor: float) -> Layer:
