@@ -17,4 +17,11 @@ https://www.sciencedirect.com/science/article/pii/S0360319916307340
 - `airliquide_temperature.csv`: mean of ten thermocouples, traced from Fig. 10 with `scripts/digitize_hytransfer.py`.
   `T_check_C` is the same curve from the second panel (max difference 0.3 C).
 
+**Dome wall.** Kashkarov, Molkov & Makarov, ICHS 2021 paper 13 (https://hysafe.info/uploads/papers/2021/13.pdf), and Molkov et
+al., "Performance of hydrogen storage tank with TPRD in an engulfing fire", *Int. J. Hydrogen Energy* 2021, both give for a
+36 L, 70 MPa tank (325 mm outside, 910 mm long): domes 5.27 mm liner and 22.26 mm composite, cylinder 3.81 and 27.75 mm. I
+take this to be the same tank design because volume, diameter and cylinder wall match Xie et al. 2024. The ICHS paper credits the dome values to a private
+communication (P. Heggem, 2013), so they cannot be checked further. Used only by
+`scripts/dome_wall_study.py`.
+
 Wall properties and the 3.8 mm liner are from Xie et al. 2024, Table 1. No PDF or figure is included.

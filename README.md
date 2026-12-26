@@ -174,7 +174,7 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
   below, whose start and inlet temperatures are stated, give smaller errors (+3.6 and +5.8 K).
 - **Other candidate causes, not tested:**
   - wall properties outside the cited range;
-  - a thicker liner in the domes;
+  - a thicker liner in the domes (since tested: it does not help, see the dome study below);
   - the measured average (five central thermocouples) running below the true mass-weighted mean.
 
   The tank's stainless-steel end bosses were tested as a bounding study (next section): they can explain only part of
@@ -353,6 +353,40 @@ the primary combination was fixed before the first run. Mean error in final gas 
 
 Figure: `figures/fig10_wall_temperature_dependence.png`; all variants in `results/wall_temperature_dependence.csv`.
 
+## Do the domes explain it? (`scripts/dome_wall_study.py`)
+
+**No.** An earlier version of this README listed extra composite in the domes as a candidate. Two things count against it:
+
+- **The premise is wrong for the one tank with published dome data.** The HyTransfer 36 L domes have *thinner* composite than
+  the cylinder (22.26 against 27.75 mm) and a thicker liner (5.27 against 3.81 mm).
+- **Extra composite there would not matter anyway.** Heat reaches only the inner part of the composite during a fill.
+
+The model can now give the two domes (30 % and 35 % of the inner area) their own spherical wall in parallel with the cylinder
+(`TankSpec.dome_liner_t`, `dome_comp_t`; off by default). Mean error in final gas temperature (K), nothing fitted, main cases
+fixed before the first run:
+
+| Domes | JRC 29 L, ten fills | HyTransfer 36 L, three fills |
+|---|---|---|
+| One wall for the whole tank (used everywhere else) | +4.9 | +4.7 |
+| Separate domes, same thickness | +4.7 | +4.4 |
+| **Dome estimate** | **+4.7** (46 mm composite: all 10.4 kg of unaccounted mass) | **+4.4** (published dome wall) |
+| Bound: 100 mm of dome composite | +4.7 | +4.3 |
+| Dome liner twice as thick | +5.3 | +4.4 |
+
+- **The most the domes can remove is about 0.6 K on any fill,** and most of that comes from their spherical shape, not from
+  extra material. The liner/composite interface error does not improve much either (+4.5 and +8.8 K with the published domes).
+- **The JRC estimate is deliberately too generous.** It leaves no mass at all for the steel bosses.
+- **This does not carry over to the Woodfield vessels.** Their authors blame extra dome mass for the over-prediction there, and
+  those have aluminium liners, which pass heat to the composite far more easily. That has not been tested here.
+- **That leaves the bosses as the leading candidate, with new evidence.** The HyTransfer project's final webinar (Air Liquide,
+  7 December 2016, slide "Type IV - impact of bosses") reports that the bosses take 23 % of the heat passing through the wall in
+  a 3-minute fill of the 36 L tank. This model gives them none. The figure has not been used in any result here.
+- **Grid error, found while checking this.** The default wall grid (3 liner and 12 composite nodes) gives a final gas
+  temperature 0.15-0.25 K lower than a grid about four times finer, on the two fills checked. The true over-prediction is
+  therefore slightly larger than reported. The grid was left unchanged so that all results stay comparable.
+
+Figure: `figures/fig11_dome_wall_study.png`; all variants in `results/dome_wall_study.csv`.
+
 ## Geometry study (`scripts/run_geometry_study.py`)
 
 125 L total storage (about 5 kg H2 at 70 MPa), 3 min fill 2 to 70 MPa, -40 C fuel, 20 C ambient, using the calibrated `h_scale`.
@@ -496,6 +530,7 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
     python scripts/validate_jrc_equilibrium.py  # the same tank, ten fills from thermal equilibrium
     python scripts/validate_hytransfer.py       # a second Type IV tank (36 L)
     python scripts/wall_temperature_dependence.py  # both tanks with temperature-dependent wall properties
+    python scripts/dome_wall_study.py           # both tanks with a separate wall for the domes
     python scripts/wall_thickness_sensitivity.py  # generic wall against published dimensions
     python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
@@ -506,7 +541,8 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
 ## Next
 
 1. Explain the 3-6 K Type IV over-prediction, now seen on two tanks. Temperature-dependent wall properties are ruled out as
-   the main cause (see above), as are convection and a more conductive liner. What is left is mainly heat stored in the
-   bosses and domes, which the 1-D wall leaves out, and the uncertainty in the published wall constants themselves.
+   the main cause (see above), as are the domes, convection and a more conductive liner. What is left is mainly heat taken by
+   the bosses, which Air Liquide put at 23 % of the wall heat flow on the 36 L tank, and the uncertainty in the published
+   wall constants themselves.
 2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
 3. Add the station side (pre-cooler duty, compression energy).

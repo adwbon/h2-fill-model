@@ -92,6 +92,11 @@ class TankSpec:
     # absorbs heat, so it is meant for bounding studies, not as a calibrated sub-model.
     boss_area: float = 0.0
     boss_heat_capacity: float = 0.0
+    # Optional separate wall for the two hemispherical domes (off by default: one cylindrical wall covers the whole inner
+    # area). Setting either thickness gives the domes their own spherical wall, in parallel with the cylinder's. Both see
+    # the same gas temperature and h. An unset thickness is the same as the cylinder's.
+    dome_liner_t: Optional[float] = None  # m
+    dome_comp_t: Optional[float] = None  # m
 
     @property
     def D(self) -> float:
@@ -102,6 +107,15 @@ class TankSpec:
         if self.area_in is not None:
             return self.area_in
         return np.pi * self.D ** 2 * (self.lam + 1.0)
+
+    @property
+    def has_dome_wall(self) -> bool:
+        return self.dome_liner_t is not None or self.dome_comp_t is not None
+
+    @property
+    def dome_area(self) -> float:
+        """Inner area of the two hemispherical domes (one sphere)."""
+        return np.pi * self.D ** 2
 
     @property
     def s_over_v(self) -> float:
@@ -161,24 +175,103 @@ class FillResult:
 
 
 # --------------------------------------------------------------------------- model
-def _build_wall(tank: TankSpec, n_liner: int, n_comp: int, grade: float = 1.25):
+def _build_wall(tank: TankSpec, n_liner: int, n_comp: int, grade: float = 1.25, liner_t=None, comp_t=None):
     """Return face coordinates and layer index for each node (inner -> outer).
 
     Coordinates are radii (cylindrical) or distance from the inner surface (planar).
     """
+    liner_t = tank.liner_t if liner_t is None else liner_t
+    comp_t = tank.comp_t if comp_t is None else comp_t
     x0 = 0.0 if tank.planar else tank.D / 2.0
     faces = [x0]
     layer_id = []
-    dl = tank.liner_t / n_liner
+    dl = liner_t / n_liner
     for _ in range(n_liner):
         faces.append(faces[-1] + dl)
         layer_id.append(0)
     w = grade ** np.arange(n_comp)
-    dc = tank.comp_t * w / w.sum()
+    dc = comp_t * w / w.sum()
     for d in dc:
         faces.append(faces[-1] + d)
         layer_id.append(1)
     return np.array(faces), np.array(layer_id)
+
+
+class _Wall:
+    """1-D finite-volume wall (liner + composite) over inner area A, heated by the gas and cooled by the ambient."""
+
+    def __init__(self, tank: TankSpec, h_ext, shape: str, A, liner_t, comp_t, n_liner, n_comp):
+        self.A, self.n_liner = A, n_liner
+        faces, self.lid = _build_wall(tank, n_liner, n_comp, liner_t=liner_t, comp_t=comp_t)
+        self.N = N = len(self.lid)
+        self.layers = [tank.liner, tank.comp]
+        k = np.array([self.layers[i].k for i in self.lid])
+        rho_cp = np.array([self.layers[i].rho * self.layers[i].cp for i in self.lid])
+        rc = 0.5 * (faces[:-1] + faces[1:])
+        if shape == "planar":
+            def Rcond(a, b, kk):
+                return (b - a) / (kk * A)
+
+            self.C = rho_cp * A * (faces[1:] - faces[:-1])
+            A_out = A
+        elif shape == "cylinder":
+            Leq = A / (2.0 * np.pi * faces[0])  # equivalent length so wall area scales like the real tank
+
+            def Rcond(a, b, kk):
+                return np.log(b / a) / (2 * np.pi * kk * Leq)
+
+            self.C = rho_cp * np.pi * (faces[1:] ** 2 - faces[:-1] ** 2) * Leq
+            A_out = 2 * np.pi * faces[-1] * Leq
+        else:  # sphere
+            omega = A / faces[0] ** 2  # solid angle (4 pi for two hemispherical domes)
+
+            def Rcond(a, b, kk):
+                return (1.0 / a - 1.0 / b) / (omega * kk)
+
+            self.C = rho_cp * omega / 3.0 * (faces[1:] ** 3 - faces[:-1] ** 3)
+            A_out = omega * faces[-1] ** 2
+        self.R_in_half = np.array([Rcond(faces[i], rc[i], k[i]) for i in range(N)])
+        self.R_out_half = np.array([Rcond(rc[i], faces[i + 1], k[i]) for i in range(N)])
+        self.R_ext = 1.0 / (h_ext * A_out)
+        # node-to-node conductances (W/K), series of two half-cells across each shared face
+        self.const = (self.R_in_half[0], 1.0 / (self.R_out_half[:-1] + self.R_in_half[1:]),
+                      1.0 / (self.R_out_half[-1] + self.R_ext), self.C)
+        self.varies = any(f is not None for la in self.layers for f in (la.k_factor, la.cp_factor))
+
+    def factors(self, Tw, which):
+        f = np.ones(self.N)
+        for i, la in enumerate(self.layers):
+            fn = getattr(la, which)
+            if fn is not None:
+                f[self.lid == i] = fn(Tw[self.lid == i])
+        return f
+
+    def coefficients(self, Tw):
+        """Inner half-node resistance, node-to-node conductances, outer conductance, node heat capacities."""
+        if not self.varies:
+            return self.const
+        fk = self.factors(Tw, "k_factor")
+        r_in, r_out = self.R_in_half / fk, self.R_out_half / fk
+        return (r_in[0], 1.0 / (r_out[:-1] + r_in[1:]), 1.0 / (r_out[-1] + self.R_ext),
+                self.C * self.factors(Tw, "cp_factor"))
+
+    def rates(self, Tg, h, Tw, T_amb):
+        """Heat flow from the gas (W) and node temperature rates (K/s)."""
+        R0, G, G_out, C = self.coefficients(Tw)
+        Q = (Tg - Tw[0]) / (1.0 / (h * self.A) + R0)
+        flow = np.empty(self.N + 1)
+        flow[0] = Q
+        flow[1:self.N] = (Tw[:-1] - Tw[1:]) * G
+        flow[self.N] = (Tw[-1] - T_amb) * G_out
+        return Q, (flow[:-1] - flow[1:]) / C
+
+    def interface_and_outer(self, Y, T_amb):
+        """Liner/composite interface and outer-surface temperature histories from node histories Y (N x time)."""
+        i = self.n_liner - 1  # last liner node; the interface lies between it and the first composite node
+        fk = np.array([self.factors(Y[:, j], "k_factor") for j in range(Y.shape[1])]).T
+        g_a, g_b = fk[i] / self.R_out_half[i], fk[i + 1] / self.R_in_half[i + 1]
+        r_last = self.R_out_half[-1] / fk[-1]
+        return (g_a * Y[i] + g_b * Y[i + 1]) / (g_a + g_b), Y[-1] - (Y[-1] - T_amb) * r_last / (r_last + self.R_ext)
 
 
 def _as_func(T: TempInput) -> Callable[[float], float]:
@@ -210,59 +303,17 @@ def simulate(
     A = tank.area
     Tin_fn = _as_func(sc.T_fuel)
 
-    faces, lid = _build_wall(tank, n_liner, n_comp)
-    N = len(lid)
-    layers = [tank.liner, tank.comp]
-    k = np.array([layers[i].k for i in lid])
-    rc = 0.5 * (faces[:-1] + faces[1:])
-    rho_cp = np.array([layers[i].rho * layers[i].cp for i in lid])
-
-    if tank.planar:
-        Leq = None
-
-        def Rcond(a, b, kk):
-            return (b - a) / (kk * A)
-
-        C = rho_cp * A * (faces[1:] - faces[:-1])
-        R_outer_area = A
+    if tank.has_dome_wall:
+        if tank.planar or tank.area_in is not None:
+            raise ValueError("a separate dome wall needs the cylinder-with-hemispheres geometry (no planar or area_in)")
+        walls = [_Wall(tank, sc.h_ext, "cylinder", A - tank.dome_area, tank.liner_t, tank.comp_t, n_liner, n_comp),
+                 _Wall(tank, sc.h_ext, "sphere", tank.dome_area, tank.dome_liner_t or tank.liner_t,
+                       tank.dome_comp_t or tank.comp_t, n_liner, n_comp)]
     else:
-        R_in = D / 2.0
-        Leq = A / (2.0 * np.pi * R_in)  # equivalent length so wall area scales like the real tank
-
-        def Rcond(a, b, kk):
-            return np.log(b / a) / (2 * np.pi * kk * Leq)
-
-        C = rho_cp * np.pi * (faces[1:] ** 2 - faces[:-1] ** 2) * Leq
-        R_outer_area = 2 * np.pi * faces[-1] * Leq
-
-    # node-to-node conductances (W/K), series of two half-cells across each shared face
-    Gc = np.empty(N - 1)
-    for i in range(N - 1):
-        Gc[i] = 1.0 / (Rcond(rc[i], faces[i + 1], k[i]) + Rcond(faces[i + 1], rc[i + 1], k[i + 1]))
-    R_half0 = Rcond(faces[0], rc[0], k[0])
-    G_out = 1.0 / (Rcond(rc[-1], faces[-1], k[-1]) + 1.0 / (sc.h_ext * R_outer_area))
-
-    # Temperature-dependent wall (optional): conductances and capacities are re-evaluated from the node temperatures.
-    varies = any(f is not None for la in layers for f in (la.k_factor, la.cp_factor))
-    R_in_half = np.array([Rcond(faces[i], rc[i], k[i]) for i in range(N)])
-    R_out_half = np.array([Rcond(rc[i], faces[i + 1], k[i]) for i in range(N)])
-
-    def factors(Tw, which):
-        f = np.ones(N)
-        for i, la in enumerate(layers):
-            fn = getattr(la, which)
-            if fn is not None:
-                f[lid == i] = fn(Tw[lid == i])
-        return f
-
-    def wall(Tw):
-        """Inner half-node resistance, node-to-node conductances, outer conductance, node heat capacities."""
-        if not varies:
-            return R_half0, Gc, G_out, C
-        fk = factors(Tw, "k_factor")
-        r_in, r_out = R_in_half / fk, R_out_half / fk
-        return (r_in[0], 1.0 / (r_out[:-1] + r_in[1:]), 1.0 / (r_out[-1] + 1.0 / (sc.h_ext * R_outer_area)),
-                C * factors(Tw, "cp_factor"))
+        walls = [_Wall(tank, sc.h_ext, "planar" if tank.planar else "cylinder", A, tank.liner_t, tank.comp_t, n_liner, n_comp)]
+    main = walls[0]  # wall temperatures reported in the result are those of the cylinder
+    N = main.N
+    NW = N * len(walls)
 
     # ---- pressure schedule -------------------------------------------------------------------
     if sc.p_schedule is not None:
@@ -298,15 +349,15 @@ def simulate(
     def make_rhs(filling: bool, full: bool = False):
         def rhs(t, y):
             Tg, m = y[0], y[1]
-            Tw = y[2:2 + N]
+            Tw = y[2:2 + NW]
             rho = m / V
             P = props.P(Tg, rho)
             cv = props.cv(Tg, rho)
 
             h = h_conv(Tg, Tw[0], rho, P, last["mdot"] if filling else 0.0, filling)
-            R0, Gn, Go, Cn = wall(Tw)
-            Q = (Tg - Tw[0]) / (1.0 / (h * A) + R0)
-            Q_boss = h * tank.boss_area * (Tg - y[2 + N]) if has_boss else 0.0
+            parts = [w.rates(Tg, h, Tw[j * N:(j + 1) * N], sc.T_amb) for j, w in enumerate(walls)]
+            Q = sum(q for q, _ in parts)
+            Q_boss = h * tank.boss_area * (Tg - y[2 + NW]) if has_boss else 0.0
             b0 = -(Q + Q_boss) / (m * cv)
 
             if filling:
@@ -326,23 +377,17 @@ def simulate(
             if full:
                 return P, mdot, h
 
-            flow = np.empty(N + 1)
-            flow[0] = Q
-            flow[1:N] = (Tw[:-1] - Tw[1:]) * Gn
-            flow[N] = (Tw[-1] - sc.T_amb) * Go
-            dTw = (flow[:-1] - flow[1:]) / Cn
-
             out = np.empty_like(y)
-            out[0], out[1], out[2:2 + N] = dTg, mdot, dTw
+            out[0], out[1], out[2:2 + NW] = dTg, mdot, np.concatenate([d for _, d in parts])
             if has_boss:
-                out[2 + N] = Q_boss / tank.boss_heat_capacity
+                out[2 + NW] = Q_boss / tank.boss_heat_capacity
             return out
 
         return rhs
 
     T0 = sc.T_amb if sc.T_init is None else sc.T_init
     rho0 = props.rho_PT(P0, T0)
-    y0 = np.concatenate([[T0, rho0 * V], np.full(N, T0), [T0] if has_boss else []])
+    y0 = np.concatenate([[T0, rho0 * V], np.full(NW, T0), [T0] if has_boss else []])
 
     n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
     t1 = np.linspace(t_start, t_end, n1)
@@ -371,12 +416,7 @@ def simulate(
 
     Tg = Y_all[0]
     m = Y_all[1]
-    i = n_liner - 1  # last liner node; the interface lies between it and the first composite node
-    fk = np.array([factors(Y_all[2:2 + N, j], "k_factor") for j in range(n_tot)]).T
-    g_a, g_b = fk[i] / R_out_half[i], fk[i + 1] / R_in_half[i + 1]
-    T_if = (g_a * Y_all[2 + i] + g_b * Y_all[3 + i]) / (g_a + g_b)
-    r_last = R_out_half[-1] / fk[-1]
-    T_out = Y_all[1 + N] - (Y_all[1 + N] - sc.T_amb) * r_last / (r_last + 1.0 / (sc.h_ext * R_outer_area))
+    T_if, T_out = main.interface_and_outer(Y_all[2:2 + N], sc.T_amb)
     m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V
     j = int(np.argmax(Tg))
     return FillResult(

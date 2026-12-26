@@ -1,0 +1,82 @@
+tank,fill,variant,dome_liner_mm,dome_composite_mm,extra_dome_mass_kg,T_gas_measured_C,err_gas_K,err_interface_K
+JRC 29 L,"270 s, 25 C fuel, 20 C start",one wall (as elsewhere),2.7,21.8,0.0,96.0,5.3310863406565545,
+JRC 29 L,"270 s, 25 C fuel, 20 C start","separate domes, same thickness",2.7,21.8,0.0,96.0,5.029955790924191,
+JRC 29 L,"270 s, 25 C fuel, 20 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,96.0,6.032951028255582,
+JRC 29 L,"270 s, 25 C fuel, 20 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,96.0,5.052113436933041,
+JRC 29 L,"270 s, 25 C fuel, 20 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,96.0,5.032425813694715,
+JRC 29 L,"270 s, 25 C fuel, 20 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,96.0,5.500110409119657,
+JRC 29 L,"270 s, 25 C fuel, 50 C start",one wall (as elsewhere),2.7,21.8,0.0,111.6,3.301183705117552,
+JRC 29 L,"270 s, 25 C fuel, 50 C start","separate domes, same thickness",2.7,21.8,0.0,111.6,3.0600911487765927,
+JRC 29 L,"270 s, 25 C fuel, 50 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,111.6,3.8678377458398643,
+JRC 29 L,"270 s, 25 C fuel, 50 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,111.6,3.078291322150818,
+JRC 29 L,"270 s, 25 C fuel, 50 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,111.6,3.0622140980703136,
+JRC 29 L,"270 s, 25 C fuel, 50 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,111.6,3.4392011402572678,
+JRC 29 L,"200 s, 20 C fuel, 20 C start",one wall (as elsewhere),2.7,21.8,0.0,99.7,3.6560446866901515,
+JRC 29 L,"200 s, 20 C fuel, 20 C start","separate domes, same thickness",2.7,21.8,0.0,99.7,3.4211478654412844,
+JRC 29 L,"200 s, 20 C fuel, 20 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,99.7,4.333405336873497,
+JRC 29 L,"200 s, 20 C fuel, 20 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,99.7,3.449489494062661,
+JRC 29 L,"200 s, 20 C fuel, 20 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,99.7,3.427700051335691,
+JRC 29 L,"200 s, 20 C fuel, 20 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,99.7,3.8648292895508547,
+JRC 29 L,"200 s, 20 C fuel, 50 C start",one wall (as elsewhere),2.7,21.8,0.0,111.1,4.713441482680281,
+JRC 29 L,"200 s, 20 C fuel, 50 C start","separate domes, same thickness",2.7,21.8,0.0,111.1,4.530631520197659,
+JRC 29 L,"200 s, 20 C fuel, 50 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,111.1,5.25419774577594,
+JRC 29 L,"200 s, 20 C fuel, 50 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,111.1,4.553437372899026,
+JRC 29 L,"200 s, 20 C fuel, 50 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,111.1,4.535931833219109,
+JRC 29 L,"200 s, 20 C fuel, 50 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,111.1,4.8829628202046536,
+JRC 29 L,"200 s, 2 C fuel, 20 C start",one wall (as elsewhere),2.7,21.8,0.0,85.92,3.9455815283262297,
+JRC 29 L,"200 s, 2 C fuel, 20 C start","separate domes, same thickness",2.7,21.8,0.0,85.92,3.756133487223579,
+JRC 29 L,"200 s, 2 C fuel, 20 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,85.92,4.5050112098527535,
+JRC 29 L,"200 s, 2 C fuel, 20 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,85.92,3.7796958434156096,
+JRC 29 L,"200 s, 2 C fuel, 20 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,85.92,3.761608013967262,
+JRC 29 L,"200 s, 2 C fuel, 20 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,85.92,4.120874639105708,
+JRC 29 L,"200 s, 2 C fuel, 50 C start",one wall (as elsewhere),2.7,21.8,0.0,97.32,4.873710271564619,
+JRC 29 L,"200 s, 2 C fuel, 50 C start","separate domes, same thickness",2.7,21.8,0.0,97.32,4.733441625079081,
+JRC 29 L,"200 s, 2 C fuel, 50 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,97.32,5.28928219221325,
+JRC 29 L,"200 s, 2 C fuel, 50 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,97.32,4.751337194682208,
+JRC 29 L,"200 s, 2 C fuel, 50 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,97.32,4.737591104192575,
+JRC 29 L,"200 s, 2 C fuel, 50 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,97.32,5.004913562497848,
+JRC 29 L,"200 s, -17 C fuel, 20 C start",one wall (as elsewhere),2.7,21.8,0.0,69.2,6.152737028633666,
+JRC 29 L,"200 s, -17 C fuel, 20 C start","separate domes, same thickness",2.7,21.8,0.0,69.2,6.00750919546401,
+JRC 29 L,"200 s, -17 C fuel, 20 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,69.2,6.582228914365871,
+JRC 29 L,"200 s, -17 C fuel, 20 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,69.2,6.025953157102251,
+JRC 29 L,"200 s, -17 C fuel, 20 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,69.2,6.011773104727453,
+JRC 29 L,"200 s, -17 C fuel, 20 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,69.2,6.288161964881439,
+JRC 29 L,"200 s, -17 C fuel, 50 C start",one wall (as elsewhere),2.7,21.8,0.0,81.8,5.731270996424897,
+JRC 29 L,"200 s, -17 C fuel, 50 C start","separate domes, same thickness",2.7,21.8,0.0,81.8,5.637555032205469,
+JRC 29 L,"200 s, -17 C fuel, 50 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,81.8,6.014838842590066,
+JRC 29 L,"200 s, -17 C fuel, 50 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,81.8,5.650193358883271,
+JRC 29 L,"200 s, -17 C fuel, 50 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,81.8,5.640471224553735,
+JRC 29 L,"200 s, -17 C fuel, 50 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,81.8,5.8227789394679945,
+JRC 29 L,"200 s, -40 C fuel, 20 C start",one wall (as elsewhere),2.7,21.8,0.0,52.4,4.996122321414511,
+JRC 29 L,"200 s, -40 C fuel, 20 C start","separate domes, same thickness",2.7,21.8,0.0,52.4,4.906157449293779,
+JRC 29 L,"200 s, -40 C fuel, 20 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,52.4,5.268708446725249,
+JRC 29 L,"200 s, -40 C fuel, 20 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,52.4,4.918337298985172,
+JRC 29 L,"200 s, -40 C fuel, 20 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,52.4,4.908953061998524,
+JRC 29 L,"200 s, -40 C fuel, 20 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,52.4,5.084298365720635,
+JRC 29 L,"200 s, -40 C fuel, 50 C start",one wall (as elsewhere),2.7,21.8,0.0,63.2,6.169558281194597,
+JRC 29 L,"200 s, -40 C fuel, 50 C start","separate domes, same thickness",2.7,21.8,0.0,63.2,6.132432949481128,
+JRC 29 L,"200 s, -40 C fuel, 50 C start",dome liner twice as thick,5.4,21.8,0.7416482873161181,63.2,6.2927069362893775,
+JRC 29 L,"200 s, -40 C fuel, 50 C start",dome composite 100 mm,2.7,100.0,47.578811901529996,63.2,6.138693520431545,
+JRC 29 L,"200 s, -40 C fuel, 50 C start",dome estimate,2.7,45.87165095193428,10.399423310914674,63.2,6.133862066779315,
+JRC 29 L,"200 s, -40 C fuel, 50 C start",dome liner thicker in the 36 L tank's ratio,3.7346456692913392,21.8,0.2810621714733257,63.2,6.212844327897628,
+HyTransfer 36 L,JRC 2 g/s,one wall (as elsewhere),3.8,20.99999999999999,0.0,62.9,4.354414586981626,4.74713821430781
+HyTransfer 36 L,JRC 2 g/s,"separate domes, same thickness",3.8,20.99999999999999,0.0,62.9,4.037841107119711,4.519947686441341
+HyTransfer 36 L,JRC 2 g/s,dome liner twice as thick,7.6,20.99999999999999,1.2215670714443991,62.9,3.913987531535362,4.45699148658683
+HyTransfer 36 L,JRC 2 g/s,dome composite 100 mm,3.8,100.0,52.49681554141732,62.9,3.814055950402384,4.399504369698931
+HyTransfer 36 L,JRC 2 g/s,dome estimate,5.2700000000000005,22.259999999999998,1.0061703596062763,62.9,3.939251938936117,4.46583557237345
+HyTransfer 36 L,JRC 2 g/s,"published wall everywhere, one wall",3.81,27.75,0.0,62.9,3.8306968765791467,3.515832214661245
+HyTransfer 36 L,JRC 2 g/s,"published wall everywhere, separate domes",5.2700000000000005,22.259999999999998,-1.9313894955653765,62.9,3.5856773457314617,3.3346582097559434
+HyTransfer 36 L,JRC 8 g/s,one wall (as elsewhere),3.8,20.99999999999999,0.0,73.8,6.0841508366588215,8.809655199345414
+HyTransfer 36 L,JRC 8 g/s,"separate domes, same thickness",3.8,20.99999999999999,0.0,73.8,5.964292325492593,8.747543632107025
+HyTransfer 36 L,JRC 8 g/s,dome liner twice as thick,7.6,20.99999999999999,1.2215670714443991,73.8,5.999765677903341,8.790826003965563
+HyTransfer 36 L,JRC 8 g/s,dome composite 100 mm,3.8,100.0,52.49681554141732,73.8,5.973850862552311,8.75555306401283
+HyTransfer 36 L,JRC 8 g/s,dome estimate,5.2700000000000005,22.259999999999998,1.0061703596062763,73.8,5.969122026868277,8.75904155294991
+HyTransfer 36 L,JRC 8 g/s,"published wall everywhere, one wall",3.81,27.75,0.0,73.8,6.0582775922905086,8.721186616477624
+HyTransfer 36 L,JRC 8 g/s,"published wall everywhere, separate domes",5.2700000000000005,22.259999999999998,-1.9313894955653765,73.8,5.942619730141772,8.669818381514702
+HyTransfer 36 L,Air Liquide 2 g/s,one wall (as elsewhere),3.8,20.99999999999999,0.0,68.92,3.7141157393472355,
+HyTransfer 36 L,Air Liquide 2 g/s,"separate domes, same thickness",3.8,20.99999999999999,0.0,68.92,3.323194080777924,
+HyTransfer 36 L,Air Liquide 2 g/s,dome liner twice as thick,7.6,20.99999999999999,1.2215670714443991,68.92,3.180229962111767,
+HyTransfer 36 L,Air Liquide 2 g/s,dome composite 100 mm,3.8,100.0,52.49681554141732,68.92,3.07677293540344,
+HyTransfer 36 L,Air Liquide 2 g/s,dome estimate,5.2700000000000005,22.259999999999998,1.0061703596062763,68.92,3.206867345935862,
+HyTransfer 36 L,Air Liquide 2 g/s,"published wall everywhere, one wall",3.81,27.75,0.0,68.92,3.115444112129481,
+HyTransfer 36 L,Air Liquide 2 g/s,"published wall everywhere, separate domes",5.2700000000000005,22.259999999999998,-1.9313894955653765,68.92,2.802091569017378,
