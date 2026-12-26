@@ -1,0 +1,11 @@
+layer,T_C,density_kg_m3,cp_J_kgK,k_W_mK
+liner,23,954,1917,0.40
+liner,40,943,2090,0.38
+liner,60,929,2331,0.37
+liner,80,911,2660,0.32
+liner,100,887,3480,0.29
+composite,23,1442,942,0.53
+composite,40,1439,1010,0.54
+composite,60,1434,1069,0.56
+composite,80,1430,1129,0.56
+composite,100,1424,1221,0.58

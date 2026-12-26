@@ -13,7 +13,8 @@ Wall:                C_i dT_i/dt = conduction in/out of node i  (liner + composi
 Gas-wall heat flux:  Q_gw = (T_g - T_w0) / (1/(h A) + R_half-node)
 
 ``h`` is either a mixed natural/forced convection correlation with calibration multiplier ``h_scale``
-(default) or a constant (``h_model="constant"``, as assumed by Woodfield et al. 2008).
+(default), a constant (``h_model="constant"``, as assumed by Woodfield et al. 2008), or the injector correlation of
+Bourgeois et al. 2017 (``h_model="injector"``, used only for the HyTransfer 36 L tank it was measured on).
 After the fill ends, ``t_after`` seconds of hold (mdot = 0) can be simulated.
 """
 from __future__ import annotations
@@ -294,6 +295,7 @@ def simulate(
     h_model: str = "correlation",
     h_fill: float = 500.0,
     h_after: float = 250.0,
+    d_inj: float = 0.003,
     n_liner: int = 3,
     n_comp: int = 12,
     c_nat: float = 0.10,
@@ -338,6 +340,9 @@ def simulate(
         tr = props.transport(Tg, rho, P)
         mu, kg, cp, beta = tr["mu"], tr["k"], tr["cp"], tr["beta"]
         Pr = mu * cp / kg
+        if h_model == "injector" and filling:
+            # Bourgeois et al. 2017, Eq. 31: Nu_D = 0.17 Re_d^0.67, Re on injector diameter; h_scale not applied
+            return 0.17 * (4.0 * max(mdot, 1e-6) / (np.pi * mu * d_inj)) ** 0.67 * kg / D
         nu = mu / rho
         alpha = kg / (rho * cp)
         Ra = G * beta * max(abs(Tg - Tw0), 0.05) * D ** 3 / (nu * alpha)
@@ -357,11 +362,15 @@ def simulate(
             P = props.P(Tg, rho)
             cv = props.cv(Tg, rho)
 
-            h = h_conv(Tg, Tw[0], rho, P, last["mdot"] if filling else 0.0, filling)
-            parts = [w.rates(Tg, h, Tw[j * N:(j + 1) * N], sc.T_amb) for j, w in enumerate(walls)]
-            Q = sum(q for q, _ in parts)
-            Q_boss = h * tank.boss_area * (Tg - y[2 + NW]) if has_boss else 0.0
-            b0 = -(Q + Q_boss) / (m * cv)
+            def exchange(md):
+                """Convection at mass flow md, and the heat flows and gas temperature rate it causes."""
+                h = h_conv(Tg, Tw[0], rho, P, md, filling)
+                parts = [w.rates(Tg, h, Tw[j * N:(j + 1) * N], sc.T_amb) for j, w in enumerate(walls)]
+                Q = sum(q for q, _ in parts)
+                Q_boss = h * tank.boss_area * (Tg - y[2 + NW]) if has_boss else 0.0
+                return h, parts, Q, Q_boss, -(Q + Q_boss) / (m * cv)
+
+            h, parts, Q, Q_boss, b0 = exchange(last["mdot"] if filling and h_model != "injector" else 0.0)
 
             if filling:
                 u = props.u(Tg, rho)
@@ -371,6 +380,16 @@ def simulate(
                 Pr_ = props.dP_drho(Tg, rho)
                 a = (h_in - u - rho * urho) / (m * cv)
                 mdot = (dPdt(t) - Pt * b0) / (Pt * a + Pr_ / V)
+                if h_model == "injector":
+                    # h depends directly on the flow, so the two are solved together (the lagged value used by the
+                    # default correlation makes this one too rough for the integrator)
+                    for _ in range(50):
+                        h, parts, Q, Q_boss, b0 = exchange(mdot)
+                        new = (dPdt(t) - Pt * b0) / (Pt * a + Pr_ / V)
+                        done = abs(new - mdot) <= 1e-12 + 1e-10 * abs(new)
+                        mdot = new
+                        if done:
+                            break
                 last["mdot"] = mdot
                 dTg = a * mdot + b0
             else:

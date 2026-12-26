@@ -1,0 +1,48 @@
+fill,step,convection,variant,err_gas_K,err_interface_K,err_outer_K,rmse_gas_K,rmse_interface_K
+"Bourgeois Fig. 8a, 8 g/s",earlier result,calibrated h_scale,,0.8261824876287562,4.7848557163734,2.2350665242885484,3.4796114317548223,3.6728786251944183
+"Bourgeois Fig. 8a, 8 g/s",measured properties,calibrated h_scale,,0.06870236386660622,0.7665485738830995,0.34309757641872096,3.757584523550318,0.7440671017700896
+"Bourgeois Fig. 8a, 8 g/s",+ authors' geometry,calibrated h_scale,,0.42631978125101,-0.5140767371067767,-0.11282663740625054,3.5834614473498463,0.8937154603896771
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,calibrated h_scale,,-3.104052993339593,-2.0386789151573765,-0.13987614202884657,5.606157157058116,1.7829028256043264
+"Bourgeois Fig. 8a, 8 g/s",earlier result,published correlation,,1.35065945757853,3.914767851416471,2.2508744749291836,3.6853862709724634,3.109890961338523
+"Bourgeois Fig. 8a, 8 g/s",measured properties,published correlation,,0.6640138113503724,0.06127300773006539,0.35817055570580436,3.8794833374051505,0.5638422271790575
+"Bourgeois Fig. 8a, 8 g/s",+ authors' geometry,published correlation,,1.0423587081274093,-1.2000629462703927,-0.10225100285763489,3.7088076342905483,1.1664550120627453
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,published correlation,,-2.4043267043043386,-2.68446116361217,-0.13751001299298338,5.675378666853346,2.2201407306462553
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,calibrated h_scale,h_scale band low,-2.638516464268463,-2.3591345213896915,-0.16687905619435384,4.555317253839689,2.0937060319476264
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,calibrated h_scale,h_scale band high,-3.445904752310213,-1.8331815529972317,-0.12450870034772521,6.969427201935192,1.664719011289629
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,published correlation,inlet -5 K,-6.440713372750764,-4.5533231216137295,-0.19255422710941872,9.01783675167307,3.650379992008752
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,published correlation,inlet +5 K,1.6193098966690798,-0.8670100083552228,-0.08373649668099148,3.31485786789218,0.9039715047707817
+JRC 8 g/s,earlier result,calibrated h_scale,,6.084150836587256,8.809655199342345,,,
+JRC 8 g/s,measured properties,calibrated h_scale,,5.327425565206752,4.539886436125485,,,
+JRC 8 g/s,+ authors' geometry,calibrated h_scale,,5.7037287410193045,3.196405241442406,,,
+JRC 8 g/s,+ bosses,calibrated h_scale,,2.0720829498757354,1.5552873593812961,,,
+JRC 8 g/s,earlier result,published correlation,,6.686432935166593,7.872067751379021,,,
+JRC 8 g/s,measured properties,published correlation,,6.000146154698612,3.801285879344576,,,
+JRC 8 g/s,+ authors' geometry,published correlation,,6.393778301640296,2.476044110447063,,,
+JRC 8 g/s,+ bosses,published correlation,,2.814638459269375,0.880277025315948,,,
+JRC 8 g/s,+ bosses,calibrated h_scale,h_scale band low,2.3821452575955533,1.1890497219291234,,,
+JRC 8 g/s,+ bosses,calibrated h_scale,h_scale band high,1.821528802364142,1.8141349628837844,,,
+JRC 8 g/s,+ bosses,published correlation,inlet -5 K,-1.2780205797746333,-1.0671814432420064,,,
+JRC 8 g/s,+ bosses,published correlation,inlet +5 K,6.890707935498554,2.7772155043222853,,,
+JRC 2 g/s,earlier result,calibrated h_scale,,4.354414586982081,4.747138214308492,,,
+JRC 2 g/s,measured properties,calibrated h_scale,,2.9332366947982464,1.2201188136440209,,,
+JRC 2 g/s,+ authors' geometry,calibrated h_scale,,3.2872217164108193,0.484284067582891,,,
+JRC 2 g/s,+ bosses,calibrated h_scale,,1.3990199595192863,-1.0134113788466408,,,
+JRC 2 g/s,earlier result,published correlation,,5.728318002163043,3.2855340339048524,,,
+JRC 2 g/s,measured properties,published correlation,,4.492991978814622,-0.15336283871751277,,,
+JRC 2 g/s,+ authors' geometry,published correlation,,4.885685273915989,-0.9000502459146702,,,
+JRC 2 g/s,+ bosses,published correlation,,2.57451798028152,-2.476924052140717,,,
+JRC 2 g/s,+ bosses,calibrated h_scale,h_scale band low,0.7428585063108599,-1.8738041052698833,,,
+JRC 2 g/s,+ bosses,calibrated h_scale,h_scale band high,1.4391054555372662,-0.5531331327442359,,,
+JRC 2 g/s,+ bosses,published correlation,inlet -5 K,-0.6473926061180677,-4.615203220663844,,,
+JRC 2 g/s,+ bosses,published correlation,inlet +5 K,5.778731172459608,-0.36795047072440923,,,
+Air Liquide 2 g/s,earlier result,calibrated h_scale,,3.7141157393458855,,,,
+Air Liquide 2 g/s,measured properties,calibrated h_scale,,2.0064096803220934,,,,
+Air Liquide 2 g/s,+ authors' geometry,calibrated h_scale,,2.461615185285396,,,,
+Air Liquide 2 g/s,+ bosses,calibrated h_scale,,0.17247439460504665,,,,
+Air Liquide 2 g/s,earlier result,published correlation,,8.287179213393912,,,,
+Air Liquide 2 g/s,measured properties,published correlation,,7.06113370944874,,,,
+Air Liquide 2 g/s,+ authors' geometry,published correlation,,7.597684505202963,,,,
+Air Liquide 2 g/s,+ bosses,published correlation,,5.641205639949675,,,,
+Air Liquide 2 g/s,+ bosses,calibrated h_scale,h_scale band low,-0.7063769554687696,,,,
+Air Liquide 2 g/s,+ bosses,calibrated h_scale,h_scale band high,0.2825127225412416,,,,
+"Bourgeois Fig. 8a, 8 g/s",+ bosses,published correlation,JRC pressure shape,-1.9350820658859504,-3.0959393740803165,-0.1951816236934647,7.231563701123401,2.9147028916262063

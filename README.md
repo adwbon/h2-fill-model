@@ -10,7 +10,8 @@ and therefore how much pre-cooling is needed?
 Validation is good for the 205 L vessel and shows a known over-prediction for thick-walled vessels (see below). A blind
 check on a 29 L Type IV tank (JRC data) shows the model over-predicting final gas temperature by 3-6 K (mean 4.9 K) on
 ten fills with well-defined starting conditions, and by 6-12 K on older tabulated fills where some inputs were assumed.
-A second Type IV tank (HyTransfer, 36 L) gives the same size of error: +4 to +6 K.
+A second Type IV tank (HyTransfer, 36 L) gave the same size of error, +4 to +6 K. With wall properties and boss data since
+published for that tank, the errors there centre on zero (gas -3 to +2 K, wall -2 to +2 K); the 29 L tank is still unexplained.
 
 ## Model
 
@@ -298,7 +299,8 @@ Blind error in final gas temperature (K):
 2016b, *Int. J. Hydrogen Energy* 41, 19447) and Air Liquide (reported by Xie et al. 2024). Unlike the JRC 29 L tank it has
 aluminium bosses. The primary wall properties are the set published for this tank (liner 0.414 W/m K, 914 kg/m3,
 1799 J/kg K; composite 0.616, 1365, 783). Property set and geometry were fixed before the first run. Sources, and which
-histories were read from plots, are in `data/hytransfer_36L/README.md`.
+histories were read from plots, are in `data/hytransfer_36L/README.md`. **Later data on this tank change the picture; see
+"HyTransfer 36 L with measured properties and bosses" below.**
 
 | Fill | Gas uniformity | Measured gas (C) | Error, gas (K) | Measured interface (C) | Error, interface (K) |
 |---|---|---|---|---|---|
@@ -387,6 +389,9 @@ Figure: `figures/fig11_dome_wall_study.png`; all variants in `results/dome_wall_
 
 ## Do the bosses explain it? Sized from a published heat share (`scripts/boss_heat_share_study.py`)
 
+*This section was written before I had the full paper. The next section repeats the check with its data and supersedes the
+conclusion about the wall temperature.*
+
 **Probably most of the gas error on the 36 L tank, if the published share is right. Not all of it, and not the wall
 temperature.** The HyTransfer project's final webinar (Air Liquide, 7 December 2016, slide "Type IV - impact of bosses") says
 the bosses take 23 % of the heat passing through the wall in a 3-minute fill of the 36 L tank. The model gives them none.
@@ -417,8 +422,8 @@ the area is swept and the result is a range. I have not picked a boss, and the o
 - **The required bosses look heavy.** Leaving out the smallest area, 1.9-3.3 kJ/K is 2.1-3.7 kg of aluminium. The DOE reference
   design for a much larger 144 L tank has 0.9 kg of aluminium boss (Program Record 24006). Valves, plugs and test fittings add metal, but
   the real sink may be smaller. A 1 kJ/K, 0.01 m2 boss (about 1.1 kg) removes only 1.9 K of gas error on the fast fill.
-- **The 23 % is second-hand.** It comes from a slide and is partly derived from Air Liquide's own model. I have not seen the
-  underlying paper (Bourgeois et al. 2017, *Int. J. Hydrogen Energy* 42, 13789) in full.
+- **The source has since been checked.** The full paper (Bourgeois et al. 2017) confirms aluminium bosses and 23 % of the heat on
+  average through the fill, and adds that they cover 5 % of the wall surface (0.031 m2). That picks out the 0.03 m2 column above.
 
 **JRC 29 L tank: a what-if only.** It has steel bosses and no published share. Imposing 23 % there brings the mean error of the
 ten fills from +4.9 to between -0.4 and +1.7 K, but it widens the spread from 3 K to 6-9 K. Fills with fuel at 20-25 C become
@@ -429,6 +434,54 @@ this size does not fit that tank fill by fill, which agrees with the earlier bou
 into more tanks also multiplies the bosses, an effect the geometry study leaves out.
 
 Figure: `figures/fig12_boss_heat_share.png`; `results/boss_heat_share_sizing.csv` and `results/boss_heat_share_study.csv`.
+
+## HyTransfer 36 L with measured properties and bosses (`scripts/validate_hytransfer_measured.py`)
+
+**On this tank the over-prediction is now largely explained: by the wall data I was using, and by the missing bosses.** The source
+is the HyTransfer project's own paper: Bourgeois et al. 2017, *Int. J. Hydrogen Energy* 42, 13789-13809,
+doi:10.1016/j.ijhydene.2017.01.165. It gives, for this tank:
+
+- liner and composite properties measured at 23-100 C by the French metrology laboratory LNE;
+- a 270 mm bore, 4.1 mm liner and about 23 mm composite. That adds up to 324 mm outside, against a published 325 mm. **My earlier
+  geometry added up to 312 mm, so it was probably wrong**;
+- aluminium bosses on 5 % of the wall surface that take 23 % of the heat on average over a 3-minute fill;
+- a new, time-resolved fill (Fig. 8a: gas, liner/composite interface and outer surface), extracted from the vector artwork.
+
+The boss heat capacity is not given, so it is solved to match the 23 % share: 2.2 kJ/K. No measured temperature is used, and
+`h_scale` is unchanged. End-of-fill error (K):
+
+| | Fig. 8a, 8 g/s | JRC 8 g/s | JRC 2 g/s | Air Liquide 2 g/s |
+|---|---|---|---|---|
+| **Gas:** earlier result | +0.8 | +6.1 | +4.4 | +3.7 |
+| Gas: measured properties | +0.1 | +5.3 | +2.9 | +2.0 |
+| Gas: and the authors' geometry | +0.4 | +5.7 | +3.3 | +2.5 |
+| **Gas: and bosses** | **-3.1** | **+2.1** | **+1.4** | **+0.2** |
+| **Interface:** earlier result | +4.8 | +8.8 | +4.7 | - |
+| Interface: measured properties | +0.8 | +4.5 | +1.2 | - |
+| Interface: and the authors' geometry | -0.5 | +3.2 | +0.5 | - |
+| **Interface: and bosses** | **-2.0** | **+1.6** | **-1.0** | - |
+
+- **The wall temperature error was mostly bad input data.** The measured composite stores about 27 % more heat per volume at 23 C
+  than the set I had used, and more still when warm. That alone removes 3.5-4.3 K of the interface error.
+- **The bosses then lower the gas by 1.9-3.6 K.** The authors report about 4.5 K for a 3-minute fill in their own model.
+- **The gas error is now centred on zero (mean +0.1 K) but still spreads over 5 K.** The two 8 g/s fills are nominally the same,
+  yet the model is 3.1 K too cold on one and 2.1 K too hot on the other. The likely cause is the fuel temperature: neither source
+  gives its history, only -20 C, and 5 K on it moves the gas by about 4 K. In Fig. 8a the measured gas reaches 64 C at 30 s
+  where the model has 56 C, which points to warmer fuel early on. **An average near zero on four fills is not proof.**
+- **It does not depend much on the convection model.** The paper also gives a correlation measured on this tank. It is well below
+  the calibrated one late in the fill (about 600 against 1350 W/m2K), but the final gas error changes by only 0.7-1.2 K, except for
+  the Air Liquide fill (+5.6 K), whose gas was stratified, outside the correlation's stated range.
+- **The authors' own model, run with the real inlet history, is 1.5 K (gas) and 1.3 K (interface) too cold on Fig. 8a.** Mine, with
+  their correlation, is 2.4 and 2.7 K too cold.
+- **The boss model is crude.** It is one lump at uniform temperature. In the paper's Fig. 7 the boss heat flow keeps rising slowly
+  through the fill (about 640 to 710 W), while mine falls from 720 to 440 W, so the real bosses probably store more heat
+  than 2.2 kJ/K. That capacity already equals 2.5 kg of aluminium.
+
+**What this does not show.** The 29 L JRC tank has steel bosses and no measured properties, so its +4.9 K mean error is still
+unexplained, though the same two causes are the obvious suspects. The geometry study and Phase 2 use generic properties and no
+bosses, and are unchanged.
+
+Figure: `figures/fig13_validation_hytransfer_measured.png`; `results/validation_hytransfer_measured.csv` and `..._boss.csv`.
 
 ## Geometry study (`scripts/run_geometry_study.py`)
 
@@ -573,6 +626,7 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
     python scripts/validate_jrc_equilibrium.py  # the same tank, ten fills from thermal equilibrium
     python scripts/validate_hytransfer.py       # a second Type IV tank (36 L)
     python scripts/wall_temperature_dependence.py  # both tanks with temperature-dependent wall properties
+    python scripts/validate_hytransfer_measured.py  # 36 L tank with measured wall properties and bosses
     python scripts/boss_heat_share_study.py     # bosses sized from a published 23 % heat share
     python scripts/dome_wall_study.py           # both tanks with a separate wall for the domes
     python scripts/wall_thickness_sensitivity.py  # generic wall against published dimensions
@@ -584,8 +638,9 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
 
 ## Next
 
-1. Finish explaining the 3-6 K Type IV over-prediction. The bosses probably account for most of the gas error on the 36 L tank
-   (see above). To confirm it: the boss mass, material and wetted area of either tank, or the full Bourgeois et al. 2017 paper,
-   which also has wall properties measured on the 36 L tank. The liner/composite interface error is still unexplained.
+1. Explain the remaining error on the JRC 29 L tank. On the 36 L tank, measured wall properties and the bosses account for most of
+   it. Applying the measured properties to the 29 L tank is a possible test, but it would be another tank's data. Related: the
+   measured set could be added to the Monte Carlo's property ranges, and the 40 L Type III tank in the same paper has no
+   bosses, which would make it a clean check of the wall model.
 2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
 3. Add the station side (pre-cooler duty, compression energy).
