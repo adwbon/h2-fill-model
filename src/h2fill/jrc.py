@@ -89,3 +89,25 @@ def predict(t: TankSpec, sc: FillScenario, props, h_scale: float) -> dict:
     rho_end = r.m_final / t.volume_m3
     return dict(T_final_C=float(r.T_gas_final - C0), SoC_pct=100.0 * rho_end / RHO_SOC_REF,
                 T_peak_C=float(r.T_gas_max - C0))
+
+
+# --------------------------------------------------------------------------- time-resolved fills (digitized)
+# Experiments of de Miguel et al. 2016, replotted by later authors; see scripts/digitize_demiguel2016.py.
+FILL_B_INITIAL_C = (20.0, 30.0)  # Molkov et al. Table 3 says 20 C; the first plotted measurement (0.6 s) reads 30 C
+
+
+def load_transient(fill: str) -> pd.DataFrame:
+    """Measured mean gas temperature, columns t_s and T_gas_C. fill: 'A' or 'B'."""
+    return pd.read_csv(DATA / f"fill{fill}_temperature.csv")[["t_s", "T_gas_C"]]
+
+
+def scenario_fill_A() -> FillScenario:
+    """Xie et al. 2023: 30 C start, 0 C inlet (constant), digitized in-tank pressure from 2 MPa."""
+    p = pd.read_csv(DATA / "fillA_pressure.csv")
+    P = np.maximum.accumulate(np.r_[2.0, p.P_MPa]) * 1e6
+    return FillScenario(T_amb=T_ROOM, T_init=30.0 + C0, T_fuel=0.0 + C0, p_schedule=(np.r_[0.0, p.t_s], P), h_ext=H_EXT)
+
+
+def scenario_fill_B(T_initial_C: float = FILL_B_INITIAL_C[0]) -> FillScenario:
+    """Molkov et al. 2019, Table 3 and Fig. 4(a): 25 C inlet, straight 2-77 MPa ramp in 250 s."""
+    return scenario(25.0, T_initial_C, 2.0, 77.0, 250.0)

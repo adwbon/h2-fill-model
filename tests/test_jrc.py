@@ -60,3 +60,13 @@ def test_boss_heat_sink_is_off_by_default_and_cools_when_on():
     assert large.T_gas_final < small.T_gas_final < off.T_gas_final
     # the boss absorbs heat, so the tank holds more gas at the same end pressure
     assert large.m_final > off.m_final
+
+
+def test_transient_data_and_scenarios_are_consistent():
+    a, b = jrc.load_transient("A"), jrc.load_transient("B")
+    assert len(b) == 14  # diamond markers in the source figure
+    assert a.T_gas_C.iloc[-1] == pytest.approx(89.8, abs=0.5) and b.T_gas_C.iloc[-1] == pytest.approx(97.0, abs=0.7)
+    for d in (a, b):
+        assert np.all(np.diff(d.t_s) > 0) and np.all(np.diff(d.T_gas_C) > -0.3) and d.notna().all().all()
+    t, p = jrc.scenario_fill_A().p_schedule
+    assert p[0] == 2e6 and 76e6 < p[-1] < 79e6 and np.all(np.diff(p) >= 0)

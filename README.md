@@ -8,8 +8,8 @@ and therefore how much pre-cooling is needed?
 **Status:** Phase 1 complete (model, validation against published experiments, geometry study). Phase 2 complete
 (pre-cooling map over ambient temperature, initial pressure and fill time, with a Monte Carlo on uncertain inputs).
 Validation is good for the 205 L vessel and shows a known over-prediction for thick-walled vessels (see below). A blind
-check on a 29 L Type IV tank (JRC data) shows the model over-predicting final gas temperature by 6-12 K, which better
-convection cannot close.
+check on a 29 L Type IV tank (JRC data) shows the model over-predicting final gas temperature by 4-6 K on two
+time-resolved fills with stated inlet conditions, and by 6-12 K on fills where some inputs had to be assumed.
 
 ## Model
 
@@ -150,11 +150,10 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
   h_scale = 1000 (essentially infinite gas-side h) leaves +9 K on the repeat fills and +10 K on pre-cooled fill 1. The
   heat flow is limited by conduction into the HDPE liner, so the model under-predicts the heat the tank absorbs, not
   the convection.
-- **The unverifiable assumptions make the gap larger, not smaller.** Tanks that start colder than the room (after a
-  previous emptying) probably have walls warmer than the gas. Pre-cooled fuel is probably warmer than its set point
-  early in the fill, while the line cools down. Either correction would make the model predict hotter. For example,
-  starting pre-cooled fill 1 entirely at 20 C, or making its inlet 10 K warmer, raises its error from +11 K to +23 K
-  or +18 K. So 6-12 K is a lower bound under these assumptions.
+- **Some inputs are assumptions, and they matter.** Starting pre-cooled fill 1 entirely at 20 C, or making its inlet
+  10 K warmer, raises its error from +11 K to +23 K or +18 K. An earlier version of this README argued that such
+  corrections could only widen the gap and called 6-12 K a lower bound. **That was wrong:** the time-resolved fills
+  below, whose start and inlet temperatures are stated, give smaller errors (+3.6 and +5.8 K).
 - **Other candidate causes, not tested:**
   - wall properties outside the cited range;
   - a thicker liner in the domes;
@@ -163,16 +162,50 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
   The tank's stainless-steel end bosses were tested as a bounding study (next section): they can explain only part of
   the gap.
 
-  For context, the Ulster group reports a maximum deviation of 5 K for their lumped model (Molkov et al. 2019). That
-  was a 250 s, 2-77 MPa fill of this tank from about 20 C (de Miguel et al. 2016), close to the repeat fills here, and
-  they used the same property set as my primary one (reported in a 2018 UNECE GTR 13 presentation). So a lumped model
-  can match this tank. The difference is probably in what my wall model leaves out, or in their heat-transfer
-  treatment, not in lumping as such. I have not run that test: its time series is published only as a figure.
 - **What it means for the rest of the project:** the model is conservative (too hot) on both Type III and Type IV
   tanks. The Phase 2 map therefore probably asks for colder fuel than a real tank of that geometry needs. The size of
   that margin for the 125 L generic tank is not quantified.
-- **The wall properties are not pinned down.** All three property sets over-predict, so the data cannot say which set
-  is right without a fitted correction, and fitting one would break the no-retuning rule.
+- **The wall properties are not pinned down.** On these seven fills all three property sets over-predict. On the
+  time-resolved fills below the Melideo & Desideri set ends within about 1 K, but choosing it for that reason would be
+  tuning, so the primary set stays as it was.
+
+### Time-resolved fills (`scripts/validate_jrc_transient.py`)
+
+**Data.** Two fills of the same tank measured by de Miguel et al. 2016 (*Int. J. Hydrogen Energy* 41, 8606). I do not have
+that paper, so the curves were digitized from two later papers that replot them (`scripts/digitize_demiguel2016.py`):
+
+- **Fill A**, from Xie et al. 2023, Figs. 4 and 10: 30 C start, 0 C inlet, 2-77 MPa in about 188 s.
+- **Fill B**, from Molkov et al. 2019, Fig. 4: 25 C inlet, straight 2-77 MPa ramp in 250 s, 14 plotted points. Their
+  table gives a 20 C start, but the first plotted point (0.6 s) already reads 30 C, so both starts were run.
+
+The figures are raster images. The axes fit the gridlines to 0.2 C and 0.2 s, and two other figures that replot Fill A
+agree with the trace to 0.35 C after 65 s. The first 30 s are left out of the statistics: temperature changes fast there,
+and the plotted tank pressure is Xie et al.'s simulation, because the measured inlet pressure jumps by about 5 MPa.
+
+Blind model error (model minus measured, K), best-fit h_scale:
+
+| Property set | Fill A at 40 s | Fill A at end | Fill B at 41 s | Fill B at end | Fill B at end, 30 C start |
+|---|---|---|---|---|---|
+| Molkov et al. 2019 (primary) | +2.7 | +3.6 | -0.6 | +5.8 | +10.2 |
+| Melideo & Desideri 2024 | -0.3 | +0.4 | -4.7 | +1.2 | +5.9 |
+| SAE J2601 values | -0.5 | +2.2 | -5.0 | +4.7 | +9.1 |
+
+Figure: `figures/fig8_validation_jrc_transient.png`; all variants in `results/validation_jrc_transient.csv`.
+
+- **The model does better here than on the tabulated fills:** +3.6 K (A) and +5.8 K (B) at the end with the primary set,
+  against +6 to +12 K. These errors are similar to the Woodfield 205 L and 39 L vessels.
+- **The published data do not agree with each other.** Fill B and the 12 repeat fills are nominally almost the same
+  fill, yet Fill B ends 10.1 K hotter. The model expects 5.2 K from the different start and inlet temperatures. So about
+  5 K of the +10.7 K repeat-fill error is a mismatch between data sets, or in the inputs I assumed, not a pure model error.
+- **The shape of the error does not identify the cause.** The hope was that a missing heat sink (error growing with time)
+  could be told from a measurement offset (constant error). On Fill A the primary-set error is nearly flat after 40 s
+  (+2.7 to +3.6 K), but the J2601 set grows by 2.6 K on the same data, so wall properties change the shape as much as a heat
+  sink would. On Fill B the error grows by 6 K, mostly between 41 and 100 s, where the measured curve bends sharply
+  between a few plotted points.
+- **Convection matters a little more here:** the h_scale band spans +2.9 to +4.4 K on Fill A, and h_scale = 1000 leaves
+  +2.3 K (A) and +4.2 K (B).
+- **A published lumped model does better on Fill B.** Molkov et al. report a maximum deviation below 5 K over the whole
+  fill with the same wall properties and a 20 C start; mine reaches 6.3 K. The cause of the difference is not identified.
 
 ### Can the end bosses explain it? A bounding study (`scripts/boss_bounding_study.py`)
 
@@ -204,6 +237,9 @@ domes together. Full results in `results/boss_bounding_study.csv`.
   mass) but not all of it.** No boss within the vessel's mass budget closes every case with one geometry. The rest needs
   another explanation from the list above. Boss geometry, or measured boss temperatures together with boss masses, would
   settle it.
+- **This conclusion rests on the seven tabulated fills.** On the time-resolved fills a 2.5 kJ/K, 0.01 m2 boss would
+  bring the end error to about 0 K on both (Fill B from 20 C). So bosses alone could explain those two, but so could
+  the Melideo & Desideri wall properties. That size has no source and is not adopted.
 
 ## Geometry study (`scripts/run_geometry_study.py`)
 
@@ -282,7 +318,7 @@ fastest standard fills. Several things the model leaves out push the other way:
 - It covers one generic tank, while a fill standard has to cover worst-case tanks.
 The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, both
 validations show the model over-predicting bulk temperature: by 4-8 K on the Woodfield 205 L and 39 L vessels and by
-6-12 K on the JRC Type IV tank. That errs on the cold-fuel side.)
+4-12 K on the JRC Type IV tank. That errs on the cold-fuel side.)
 
 **Monte Carlo (initial pressure 2 MPa, the hottest case).** 400 Latin-hypercube samples, the same samples reused at all
 50 (ambient, fill time) points (20,000 solves):
@@ -344,6 +380,7 @@ liner and composite thicknesses are generic.
     pip install -r requirements.txt
     python scripts/validate_woodfield.py        # calibrates h_scale, writes the h_scale band, results + figures
     python scripts/validate_jrc_type4.py        # blind Type IV check (needs the h_scale results above)
+    python scripts/validate_jrc_transient.py    # the same tank, two time-resolved fills
     python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
     python scripts/run_precooling_map.py        # Phase 2; about 1 h on 8 cores (--quick for a smoke test,
@@ -352,10 +389,8 @@ liner and composite thicknesses are generic.
 
 ## Next
 
-1. Find the rest of the Type IV over-prediction (the bosses explain roughly 2-8 K of 6-12 K, depending on their mass):
-   - digitize the de Miguel et al. (2016) time series (open-access figure in Xie et al. 2023) to compare the whole
-     transient, not only the end point; the shape of the error over time would separate a wall heat sink from a
-     measurement offset;
+1. Narrow down the Type IV over-prediction (4-6 K on the documented fills, 6-12 K on the tabulated ones):
+   - get the original de Miguel et al. (2016) paper to settle Fill B's start temperature and the inlet histories;
    - look for published boss geometry or boss temperature data for this tank.
 2. Cite liner and composite thicknesses for representative tanks (the JRC tank's liner is 2.7 mm, against the generic
    4 mm used in the geometry study and Phase 2).
