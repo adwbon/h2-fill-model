@@ -21,6 +21,9 @@ import sys
 import time
 from pathlib import Path
 
+for _v in ("VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")  # one thread per worker process
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -66,10 +69,10 @@ def _init(backend):
 
 def _solve(task):
     """task: (key, amb_C, p0_MPa, fill_s, inputs dict). Runs in a worker process."""
-    key, amb, p0, ft, x = task
+    key, amb, p0, ft, x, guess = task
     tank = tank_with_properties(TankSpec(VOLUME_M3, LAM), **{k: x[k] for k in WALL_FACTORS})
     sc = FillScenario(T_amb=amb + C0, P0=p0 * 1e6, fill_time_s=ft)
-    out = required_fuel_temp(tank, sc, _PROPS, h_scale=x["h_scale"])
+    out = required_fuel_temp(tank, sc, _PROPS, h_scale=x["h_scale"], guess_C=guess)
     return key, dict(amb_C=amb, P0_MPa=p0, fill_s=ft, **x, **out)
 
 
@@ -95,6 +98,15 @@ def summarise_mc(mc: pd.DataFrame) -> pd.DataFrame:
         for q in (5, 50, 95):
             row[f"T_fuel_max_P{q:02d}_C"] = float(np.percentile(v, q, method="inverted_cdf"))
         ok = g[g.status == "ok"]
+        # share of variance from a linear fit on standardised inputs (nearly independent by design), only where every
+        # sample has a solution, since "none needed" samples are censored
+        if len(ok) == len(g):
+            X = np.column_stack([(np.log(ok[k]) if k == "h_scale" else ok[k]) for k in INPUTS])
+            X = (X - X.mean(0)) / X.std(0)
+            y = ok.T_fuel_max_C.values - ok.T_fuel_max_C.mean()
+            c, *_ = np.linalg.lstsq(X, y, rcond=None)
+            row["linear_R2"] = float(1 - ((y - X @ c) ** 2).sum() / (y ** 2).sum())
+            row.update({f"var_share_{k}": float(v) for k, v in zip(INPUTS, c ** 2 / (c ** 2).sum())})
         for k in INPUTS:
             row[f"spearman_{k}"] = float(spearmanr(ok[k], ok.T_fuel_max_C).statistic) if len(ok) > 10 else np.nan
         out.append(row)
@@ -240,7 +252,7 @@ def main() -> None:
     tag = args.tag or ("_quick" if args.quick else "")
     nominal = dict(h_scale=h_scale, **nominal_wall(TankSpec(VOLUME_M3, LAM)))
 
-    tasks = [((a, p, f), a, p, f, nominal) for a in amb for p in p0s for f in fills]
+    tasks = [((a, p, f), a, p, f, nominal, None) for a in amb for p in p0s for f in fills]
     print(f"Deterministic map: {len(tasks)} grid points on {args.workers} workers")
     det = run_pool(tasks, args.backend, args.workers, "map").sort_values(["P0_MPa", "amb_C", "fill_s"])
     (ROOT / "results").mkdir(exist_ok=True)
@@ -257,7 +269,8 @@ def main() -> None:
     if p0 not in p0s:
         sys.exit(f"--mc-p0-mpa {p0} is not on the grid {p0s}")
     s = sample_inputs(n_samples, band, seed=args.seed)
-    tasks = [((a, f, i), a, p0, f, {k: float(s[k][i]) for k in INPUTS})
+    near = det[(det.P0_MPa == p0) & (det.status == "ok")].set_index(["amb_C", "fill_s"]).T_fuel_max_C.to_dict()
+    tasks = [((a, f, i), a, p0, f, {k: float(s[k][i]) for k in INPUTS}, near.get((a, f)))
              for a in amb for f in fills for i in range(n_samples)]
     print(f"Monte Carlo: {len(amb) * len(fills)} points x {n_samples} samples = {len(tasks)} solves")
     mc = run_pool(tasks, args.backend, args.workers, "MC")

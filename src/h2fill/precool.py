@@ -26,8 +26,8 @@ J2601_T40_C = -40.0
 
 # Monte Carlo inputs. h_scale bounds come from the calibration profile at run time. Wall properties are sampled as
 # absolute values (k in W/m/K, rho*cp in J/m3/K), uniform between the lowest and highest cited value
-# (tank.TYPE_IV_SOURCES). Only three sources, two describing the same tank: a span of the literature, not a
-# statistical distribution.
+# (tank.TYPE_IV_SOURCES). Only four sources, two describing the same tank and one of them measured: a span of the
+# literature, not a statistical distribution.
 WALL_FACTORS = ("liner_k", "liner_rhocp", "comp_k", "comp_rhocp")
 
 
@@ -44,8 +44,11 @@ WALL_RANGES = {"liner_k": _span("liner", "k"), "liner_rhocp": _span("liner", "rh
 
 
 def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, lo_C: float = LO_FUEL_C,
-                       xtol: float = 0.05) -> dict:
-    """Warmest fuel temperature (C) meeting ``sc.T_limit``, with status, SOC and peak temperature at the solution."""
+                       xtol: float = 0.05, guess_C: float | None = None, guess_width: float = 3.0) -> dict:
+    """Warmest fuel temperature (C) meeting ``sc.T_limit``, with status, SOC and peak temperature at the solution.
+
+    ``guess_C`` only saves time: if the limit is crossed within ``guess_width`` of it, the search starts there; otherwise the
+    full range is searched as usual. Peak temperature rises with fuel temperature, so the answer is the same."""
     hi_K = sc.T_amb  # no pre-cooling: fuel delivered at ambient temperature
     lo_K = lo_C + C0
 
@@ -61,6 +64,12 @@ def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, 
 
     if hi_K <= lo_K:
         raise ValueError("ambient temperature must be warmer than the coldest fuel temperature searched")
+    if guess_C is not None:
+        a, b = max(lo_K, guess_C + C0 - guess_width), min(hi_K, guess_C + C0 + guess_width)
+        if a < b and f(a) < 0 < f(b):
+            Tf = brentq(f, a, b, xtol=xtol)
+            r = run(Tf)
+            return dict(T_fuel_max_C=Tf - C0, status="ok", soc=r.soc, T_gas_max_C=r.T_gas_max - C0)
     r_hi = run(hi_K)
     if r_hi.T_gas_max <= sc.T_limit:
         return dict(T_fuel_max_C=hi_K - C0, status="none_needed", soc=r_hi.soc, T_gas_max_C=r_hi.T_gas_max - C0)

@@ -31,14 +31,20 @@ natural/forced correlation (`Nu = 0.10 Ra^(1/3)` blended with `Nu = 0.023 Re^0.8
 `h_scale` **calibrated against experiment** (see Validation).
 
 **Type IV wall properties** (geometry study and Phase 2) are cited values. The nominal set is the one used by
-Kuroki et al. (2023), stated there to be close to the values set in SAE J2601. Two other published sets, both for the
-JRC-tested 29 L Type IV tank, give the spread used in the Monte Carlo:
+Kuroki et al. (2023), stated there to be close to the values set in SAE J2601. Two published sets for the JRC-tested 29 L Type IV
+tank and one measured on the HyTransfer 36 L tank complete the spread used in the Monte Carlo:
 
 | Source | Liner k (W/m K) | Liner rho (kg/m3) | Liner cp (J/kg K) | CFRP k, through thickness | CFRP rho | CFRP cp |
 |---|---|---|---|---|---|---|
 | Kuroki et al. 2023, *Energy Technol.* 11, 2300239, doi:10.1002/ente.202300239 (**nominal**) | 0.50 | 945 | 2100 | 0.50 | 1494 | 1120 |
 | Molkov, Dadashzadeh & Makarov 2019, *Int. J. Hydrogen Energy* 44, 4374, doi:10.1016/j.ijhydene.2018.12.115 | 0.385 | 945 | 1580 | 0.74 | 1494 | 1120 |
 | Melideo & Desideri 2024, *Int. J. Hydrogen Energy* 72, 1287, doi:10.1016/j.ijhydene.2024.05.444 | 0.51 | 950 | 1850 | 0.69 | 1578 | 1298 |
+| Bourgeois et al. 2017, *Int. J. Hydrogen Energy* 42, 13789, doi:10.1016/j.ijhydene.2017.01.165 (**measured**, 40 C row) | 0.38 | 954 | 2090 | 0.54 | 1442 | 1010 |
+
+The measured set varies with temperature. Its 40 C row is used because constants at that temperature reproduce the model's own
+result with the full variation to within 0.8 K (0.1 K on average, `scripts/measured_wall_precooling.py`); no experiment was
+involved in that choice. Xie et al. 2024 give other constants for the same 36 L tank, with a composite heat capacity about 27 %
+lower. They are left out because the measurement supersedes them.
 
 The two JRC-tank sets describe the same vessel yet differ by 18 % in liner volumetric heat capacity and 32 % in liner
 conductivity, which shows how loosely these properties are known. Earlier versions of this project used uncited
@@ -482,8 +488,8 @@ The boss heat capacity is not given, so it is solved to match the 23 % share: 2.
   than 2.2 kJ/K. That capacity already equals 2.5 kg of aluminium.
 
 **What this does not show.** The 29 L JRC tank has steel bosses and no measured properties, so its +4.9 K mean error is still
-unexplained, though the same two causes are the obvious suspects. The geometry study and Phase 2 use generic properties and no
-bosses, and are unchanged.
+unexplained, though the same two causes are the obvious suspects. The geometry study and the nominal Phase 2 map use generic
+properties and no bosses, and are unchanged; the measured properties were later added to the Monte Carlo ranges.
 
 Figure: `figures/fig13_validation_hytransfer_measured.png`; `results/validation_hytransfer_measured.csv` and `..._boss.csv`.
 
@@ -614,9 +620,10 @@ fastest standard fills. Several things the model leaves out push the other way:
 - Fuel is assumed at its set temperature from the first second; station hose and heat-exchanger warm-up is not modelled.
 - The tank starts at ambient; a vehicle parked in the sun can start hotter.
 - It covers one generic tank, while a fill standard has to cover worst-case tanks.
-The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, both
-validations show the model over-predicting bulk temperature: by 4-8 K on the Woodfield 205 L and 39 L vessels and by
-3-6 K on the best-documented fills of two Type IV tanks. That errs on the cold-fuel side.)
+The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, the
+validations show the model over-predicting bulk temperature: by 4-8 K on the Woodfield 205 L and 39 L vessels, by 3-6 K on the
+29 L Type IV tank, and by 0-6 K on the 36 L one with its measured wall but no bosses, as in Phase 2. That errs on the cold-fuel
+side. The measured wall below pushes the other way, so the net direction for a real tank is not established.)
 
 **Monte Carlo (initial pressure 2 MPa, the hottest case).** 400 Latin-hypercube samples, the same samples reused at all
 50 (ambient, fill time) points (20,000 solves):
@@ -624,54 +631,78 @@ validations show the model over-predicting bulk temperature: by 4-8 K on the Woo
 - `h_scale`: log-uniform over 3.1-11.9, the range the calibration cannot rule out (see Validation; written to
   `results/h_scale_band.csv` by `scripts/validate_woodfield.py`).
 - Liner and composite conductivity and volumetric heat capacity: each uniform between the lowest and highest cited
-  value (liner k 0.385-0.51 W/m K, liner rho*cp 1.49-1.98 MJ/m3 K, CFRP k 0.50-0.74 W/m K, CFRP rho*cp
-  1.67-2.05 MJ/m3 K; `h2fill.precool.WALL_RANGES`).
+  value (liner k 0.38-0.51 W/m K, liner rho*cp 1.49-1.99 MJ/m3 K, CFRP k 0.50-0.74 W/m K, CFRP rho*cp
+  1.46-2.05 MJ/m3 K; `h2fill.precool.WALL_RANGES`).
 
-The wall ranges span three published sources (two of them for the same tank), and the h_scale band uses a judgment
-threshold. The percentiles are therefore conditional on these ranges, not calibrated probabilities. The nominal
-(SAE J2601) set sits at the top of the cited liner heat-capacity range, so the Monte Carlo median is up to 1.3 K
+The wall ranges span four published sources (two of them for the same tank, one of them measured), and the h_scale band uses a
+judgment threshold. The percentiles are therefore conditional on these ranges, not calibrated probabilities. The nominal
+(SAE J2601) set sits near the top of the cited liner heat-capacity range, so the Monte Carlo median is up to 1.5 K
 colder than the nominal map.
 Results in `results/precooling_mc_summary.csv` (per-sample values in `precooling_mc_samples.csv`);
 figure `figures/fig6_precooling_mc.png`.
 
-- The median is between 1.3 K colder and 0.9 K warmer than the nominal map. The 5th percentile (95 % of samples meet the
-  limit) is 1.1-3.2 K colder than nominal. The P5-P95 spread is 1.3-5.4 K. At 20 C ambient and 3 min: P5 -15.6 C,
-  P50 -14.1 C, P95 -12.6 C (nominal -13.2 C).
+- The median is between 1.5 K colder and 0.4 K warmer than the nominal map. The 5th percentile (95 % of samples meet the
+  limit) is 1.3-3.4 K colder than nominal. The P5-P95 spread is 1.4-5.6 K. At 20 C ambient and 3 min: P5 -15.8 C,
+  P50 -14.3 C, P95 -12.8 C (nominal -13.2 C). These figures cover the 26 points where every sample needs pre-cooling.
+- **Adding the measured wall widened one range and moved the results little.** It lowered the floor of the composite heat
+  capacity from 1.67 to 1.46 MJ/m3 K; the other limits barely changed. With the same random samples, the required fuel is 0.2 K
+  colder on average and at most 1.4 K. The largest shift in a 5th percentile is 0.7 K, at 10 min. The nominal map is unchanged.
 - **Which input matters depends on fill time.** Share of variance from a linear fit (R2 = 0.99 in each case):
 
   | Case | Liner k | Liner rho*cp | h_scale | CFRP k | CFRP rho*cp |
   |---|---|---|---|---|---|
-  | 40 C, 2 min | 43 % | 31 % | 23 % | 2 % | 1 % |
-  | 20 C, 3 min | 45 % | 29 % | 16 % | 8 % | 2 % |
-  | 20 C, 10 min | 26 % | 14 % | 8 % | 42 % | 10 % |
+  | 40 C, 2 min | 43 % | 31 % | 21 % | 2 % | 2 % |
+  | 20 C, 3 min | 44 % | 29 % | 15 % | 7 % | 5 % |
+  | 20 C, 10 min | 23 % | 12 % | 6 % | 35 % | 24 % |
 
   Median Spearman correlation over the grid, by fill time:
 
   | Fill time | h_scale | Liner k | Liner rho*cp | CFRP k | CFRP rho*cp |
   |---|---|---|---|---|---|
-  | 2 min | 0.45 | 0.62 | 0.60 | 0.19 | 0.13 |
-  | 3 min | 0.43 | 0.62 | 0.58 | 0.29 | 0.18 |
-  | 5 min | 0.40 | 0.57 | 0.53 | 0.44 | 0.25 |
-  | 7.5 min | 0.36 | 0.50 | 0.48 | 0.57 | 0.31 |
-  | 10 min | 0.34 | 0.44 | 0.44 | 0.64 | 0.34 |
+  | 2 min | 0.43 | 0.62 | 0.59 | 0.18 | 0.18 |
+  | 3 min | 0.41 | 0.61 | 0.57 | 0.28 | 0.26 |
+  | 5 min | 0.39 | 0.55 | 0.52 | 0.41 | 0.36 |
+  | 7.5 min | 0.34 | 0.48 | 0.46 | 0.52 | 0.45 |
+  | 10 min | 0.32 | 0.41 | 0.41 | 0.58 | 0.49 |
 
   For fast fills (up to about 5 min) the liner dominates: the 4 mm HDPE liner (about 0.008 m2K/W) is a much larger
   resistance than the gas-side film (about 0.002 m2K/W at h = 600 W/m2K). In 3 minutes heat penetrates roughly
   sqrt(alpha t), about 7 mm, so the liner's ability to absorb heat sets the flow. In longer fills heat reaches the composite,
-  and CFRP through-thickness conductivity becomes the largest single factor. h_scale is third or fourth throughout: its
-  factor-of-four range moves the answer by about 1 K.
+  and CFRP through-thickness conductivity becomes the largest single factor, with CFRP heat capacity second at 10 min. h_scale is third at
+  2-3 min and last or close to last in the longest fills: its factor-of-four range moves the answer by about 1 K.
 - **This corrects the earlier finding.** With uncited values and +/-20 % ranges the liner led at every fill time: the
-  composite was about 3 % of the variance at 20 C / 3 min, and its median Spearman at 10 min was 0.47 (now 0.64). A likely
+  composite was about 3 % of the variance at 20 C / 3 min, and the median Spearman of its conductivity at 10 min was 0.47 (now 0.58). A likely
   cause, not tested separately, is the uncited composite conductivity (0.70 W/m K). At the cited nominal 0.50 W/m K the
   composite is a larger resistance, so it matters more once heat reaches it.
-- Consequence: narrowing the liner properties matters most for fast fills, CFRP through-thickness conductivity for slow
+- Consequence: narrowing the liner properties matters most for fast fills, both CFRP properties for slow
   ones, and a better h calibration matters less than either. This depends on the cited ranges and on the h_scale band,
   which was calibrated on Al-lined vessels.
 
+**The one measured wall needs colder fuel than the nominal one** (`scripts/measured_wall_precooling.py`). With the properties measured
+on the 36 L tank, varying with temperature, in the same generic 125 L tank:
+
+| Fill time | 2 min | 3 min | 5 min | 7.5 min | 10 min |
+|---|---|---|---|---|---|
+| Colder than nominal by (K), mean over ambient temperatures | 1.6 | 1.9 | 2.0 | 2.2 | 2.4 |
+| Range (K) | 0.7-2.6 | 0.8-3.0 | 0.9-3.1 | 1.0-3.5 | 1.1-3.9 |
+
+  The table covers the 27 points where every wall tested needs pre-cooling. (The Monte Carlo figures above cover 26, where every
+  random sample does.) At two more points the answer itself changes: 0 C ambient with a 5 min fill, and -10 C with a 2 min fill,
+  need no pre-cooling with the nominal wall but -2.1 C and -10.5 C fuel with the measured one.
+
+- **It lies at or below the cold end of the Monte Carlo,** under its 5th percentile at 5 of the 27 points, by up to 0.8 K, all of them
+  7.5-10 min fills. As constants, this set only reaches about the 5th percentile, because its low conductivities and low composite
+  heat capacity act together. The change of the properties with temperature, which the Monte Carlo cannot represent, does the
+  rest. So the 5th percentile should not be read as a safe limit.
+- **This is an effect of the wall alone, not a claim that real tanks need colder fuel.** The model leaves out the bosses, which act the
+  other way: on the 36 L tank they lowered the gas by 2-4 K. The two numbers cannot be subtracted. One is gas temperature and
+  the other fuel temperature (5 K of fuel is worth roughly 3-4 K of gas), and the boss effect may be different in a 125 L tank.
+- The nominal map keeps the SAE J2601 values, so that it stays comparable with the rest of the project.
+
 **Phase 2 limitations** (in addition to those above): one tank size and shape; linear pressure ramp (no J2601 ramp-rate
-tables or communication protocol); constant fuel temperature; no stratification or hot-soak; the Monte Carlo covers
-only the 2 MPa start; wall-property ranges span only three published sources (no measured data for these tanks);
-wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, see Model).
+tables or communication protocol); constant fuel temperature; no stratification or hot-soak; no bosses; the Monte Carlo covers
+only the 2 MPa start; wall-property ranges span only four published sources, one of them measured, and are sampled
+independently; wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, see Model).
 
 ## Run
 
@@ -689,14 +720,14 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
     python scripts/wall_thickness_sensitivity.py  # generic wall against published dimensions
     python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
-    python scripts/run_precooling_map.py        # Phase 2; about 1 h on 8 cores (--quick for a smoke test,
+    python scripts/measured_wall_precooling.py  # Phase 2 with the wall measured on the 36 L tank, against the nominal one
+    python scripts/run_precooling_map.py        # Phase 2; about 30 min on 8 cores (--quick for a smoke test,
                                                 #   --plot-only to redraw figures from saved results)
     pytest -q
 
 ## Next
 
 1. Explain why the 40 L tank's measurements do not close an energy balance, and the 29 L tank's remaining error. Most useful would be
-   an in-tank pressure or mass-flow record, averaged temperatures for EXP01/EXP02, or the 40 L tank's wall drawing. Separately, the
-   properties measured on the 36 L tank could be added to the Monte Carlo's ranges.
+   an in-tank pressure or mass-flow record, averaged temperatures for EXP01/EXP02, or the 40 L tank's wall drawing.
 2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
 3. Add the station side (pre-cooler duty, compression energy).

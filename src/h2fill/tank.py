@@ -54,7 +54,10 @@ HDPE_LINER = Layer(k=0.50, rho=945.0, cp=2100.0)
 CFRP_RADIAL = Layer(k=0.50, rho=1494.0, cp=1120.0)
 
 # Cited Type IV property sets, (k W/m/K, rho kg/m3, cp J/kg/K). The Monte Carlo samples each property uniformly over
-# the span of these sources (see h2fill.precool.WALL_RANGES).
+# the span of these sources (see h2fill.precool.WALL_RANGES). New sets must be appended: h2fill.hytransfer picks by position.
+# The last set was measured from 23 to 100 C; its 40 C row is used, because constants at that temperature best reproduce the
+# model's own result with the full temperature dependence (scripts/measured_wall_precooling.py). Xie et al. 2024 also give
+# constants for that tank (composite rho*cp 1.07 MJ/m3K); they are left out because the measurement supersedes them.
 TYPE_IV_SOURCES = {
     "Kuroki et al. 2023 (SAE J2601 values), doi:10.1002/ente.202300239": dict(
         liner=(0.50, 945.0, 2100.0), comp=(0.50, 1494.0, 1120.0)),
@@ -62,6 +65,8 @@ TYPE_IV_SOURCES = {
         liner=(0.385, 945.0, 1580.0), comp=(0.74, 1494.0, 1120.0)),
     "Melideo & Desideri 2024, JRC 29 L tank, doi:10.1016/j.ijhydene.2024.05.444": dict(
         liner=(0.51, 950.0, 1850.0), comp=(0.69, 1578.0, 1298.0)),
+    "Bourgeois et al. 2017, HyTransfer 36 L tank, measured, 40 C row, doi:10.1016/j.ijhydene.2017.01.165": dict(
+        liner=(0.38, 954.0, 2090.0), comp=(0.54, 1442.0, 1010.0)),
 }
 
 # Woodfield, Monde & Takano (2008), Table 2 (cp derived from k = a * rho * cp). Type III vessels.

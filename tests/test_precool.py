@@ -20,6 +20,22 @@ def test_solution_sits_on_the_limit():
     assert warmer.T_gas_max > sc.T_limit  # 3 K warmer fuel breaks the limit
 
 
+def test_starting_guess_does_not_change_the_answer():
+    sc = FillScenario(T_amb=293.15, fill_time_s=180.0)
+    full = required_fuel_temp(TANK, sc, P, h_scale=HS)
+    for off in (-2.0, 1.0, 15.0):  # the last one misses the root and must fall back to the full range
+        near = required_fuel_temp(TANK, sc, P, h_scale=HS, guess_C=full["T_fuel_max_C"] + off)
+        assert near["status"] == "ok" and near["T_fuel_max_C"] == pytest.approx(full["T_fuel_max_C"], abs=0.06)
+
+
+def test_measured_set_is_the_40_C_row_of_the_measurements():
+    from h2fill.hytransfer import measured_layers
+    from h2fill.tank import TYPE_IV_SOURCES
+    s = list(TYPE_IV_SOURCES.values())[-1]
+    for la, v in zip(measured_layers(), (s["liner"], s["comp"])):
+        assert v == pytest.approx((la.k * float(la.k_factor(313.15)), la.rho, la.cp * float(la.cp_factor(313.15))))
+
+
 def test_hotter_ambient_and_faster_fill_need_more_precooling():
     base = required_fuel_temp(TANK, FillScenario(T_amb=293.15, fill_time_s=180.0), P, h_scale=HS)["T_fuel_max_C"]
     hot = required_fuel_temp(TANK, FillScenario(T_amb=313.15, fill_time_s=180.0), P, h_scale=HS)["T_fuel_max_C"]
@@ -45,8 +61,9 @@ def test_samples_respect_ranges_and_log_uniform_h():
 
 
 def test_wall_ranges_span_the_cited_sources_and_contain_nominal():
-    assert WALL_RANGES["liner_k"] == pytest.approx((0.385, 0.51))
+    assert WALL_RANGES["liner_k"] == pytest.approx((0.38, 0.51))
     assert WALL_RANGES["comp_k"] == pytest.approx((0.50, 0.74))
+    assert WALL_RANGES["comp_rhocp"][0] == pytest.approx(1442 * 1010)  # measured on the 36 L tank, 40 C
     nom = nominal_wall(TANK)
     for k, (a, b) in WALL_RANGES.items():
         assert a <= nom[k] <= b
