@@ -70,3 +70,17 @@ def test_transient_data_and_scenarios_are_consistent():
         assert np.all(np.diff(d.t_s) > 0) and np.all(np.diff(d.T_gas_C) > -0.3) and d.notna().all().all()
     t, p = jrc.scenario_fill_A().p_schedule
     assert p[0] == 2e6 and 76e6 < p[-1] < 79e6 and np.all(np.diff(p) >= 0)
+
+
+def test_equilibrium_fills_start_uniform_and_generic_wall_is_within_published_range():
+    import pandas as pd
+    d = jrc.load_equilibrium()
+    assert len(d) == 10
+    sc = jrc.scenario_equilibrium(d.iloc[0], fillA_shape=True)
+    assert sc.T_init is None and sc.T_amb == pytest.approx(293.15)
+    assert sc.p_schedule[0][-1] == pytest.approx(270.0) and sc.p_schedule[1][-1] == pytest.approx(77e6)
+    w = pd.read_csv(jrc.DATA.parent / "type_iv_dimensions.csv")
+    t = TankSpec(0.125)
+    assert w.liner_mm.min() <= t.liner_t * 1e3 <= w.liner_mm.max()
+    r = w.composite_mm / w.inner_diameter_mm
+    assert r.min() <= t.comp_t_over_D <= r.max()

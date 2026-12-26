@@ -1,6 +1,7 @@
 """Digitize two time-resolved JRC fills of the 29 L Type IV tank (experiments: de Miguel et al. 2016).
 
-I do not have the original de Miguel et al. paper; the measured curves are taken from two later papers that replot them:
+The measured curves are taken from two later papers that replot them (the original, doi:10.1016/j.ijhydene.2016.03.158, is
+open access under CC BY-NC-ND and is used here only for its tables):
 
   Fill A  Xie et al. 2023, Hydrogen 4, 1001-1021, doi:10.3390/hydrogen4040058 (CC BY 4.0)
           gas temperature: Fig. 4 (experiment visible along its whole length); Figs. 3 and 5 plot the same curve and are

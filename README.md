@@ -8,8 +8,8 @@ and therefore how much pre-cooling is needed?
 **Status:** Phase 1 complete (model, validation against published experiments, geometry study). Phase 2 complete
 (pre-cooling map over ambient temperature, initial pressure and fill time, with a Monte Carlo on uncertain inputs).
 Validation is good for the 205 L vessel and shows a known over-prediction for thick-walled vessels (see below). A blind
-check on a 29 L Type IV tank (JRC data) shows the model over-predicting final gas temperature by 4-6 K on two
-time-resolved fills with stated inlet conditions, and by 6-12 K on fills where some inputs had to be assumed.
+check on a 29 L Type IV tank (JRC data) shows the model over-predicting final gas temperature by 3-6 K (mean 4.9 K) on
+ten fills with well-defined starting conditions, and by 6-12 K on older tabulated fills where some inputs were assumed.
 
 ## Model
 
@@ -39,7 +39,21 @@ JRC-tested 29 L Type IV tank, give the spread used in the Monte Carlo:
 The two JRC-tank sets describe the same vessel yet differ by 18 % in liner volumetric heat capacity and 32 % in liner
 conductivity, which shows how loosely these properties are known. Earlier versions of this project used uncited
 "typical" values (liner 0.45 / 950 / 2300, CFRP 0.70 / 1550 / 1000); see "Effect of citing the wall properties" below.
-Liner thickness (4 mm) and composite thickness (0.1 D) are still generic, not cited.
+
+**Type IV wall thickness.** The generic wall (4 mm liner, composite 0.1 D) sits inside the published range:
+
+| Tank | Volume (L) | Inner diameter D (mm) | Liner (mm) | Composite (mm) | Composite / D | Source |
+|---|---|---|---|---|---|---|
+| JRC | 28.9 | 230 | 2.7 | 21.8 | 0.095 | Xie et al. 2023, doi:10.3390/hydrogen4040058 |
+| HyTransfer (Hexagon) | 36 | 262 | 3.8 | 27.8 | 0.106 | Xie et al. 2024, doi:10.1016/j.ijhydene.2024.05.047 |
+| Passenger car | 24 | 203 | 3.0 | 20 | 0.099 | *Energies* 2023, 16, 2918 |
+| DOE/Argonne reference design | 147 | 391 | 5.0 | 37.4 | 0.096 | DOE Program Records 13010 and 15013 |
+| Heavy-duty truck | 367 | 500 | 5.0 | 40 | 0.080 | *Energies* 2023, 16, 2918 |
+
+The DOE reference is the closest match to the 125 L baseline (same 391 mm inner diameter; the model has 4 mm and
+39.1 mm). Swapping any published value into the model changes the allowed fuel temperature by at most 0.5 K for the 125 L
+tank and 0.8 K for the smallest (15.6 L) tank of the geometry study (`scripts/wall_thickness_sensitivity.py`). That is
+well below the other uncertainties, so the generic values were kept. Details in `data/type_iv_dimensions.csv`.
 
 Properties come from CoolProp (Leachman EOS) when installed, otherwise a built-in Abel-Noble approximation
 (about 1 % density error at 70 MPa). All numbers below were produced with CoolProp 8.1.0 (HEOS backend). The model
@@ -171,12 +185,14 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
 
 ### Time-resolved fills (`scripts/validate_jrc_transient.py`)
 
-**Data.** Two fills of the same tank measured by de Miguel et al. 2016 (*Int. J. Hydrogen Energy* 41, 8606). I do not have
-that paper, so the curves were digitized from two later papers that replot them (`scripts/digitize_demiguel2016.py`):
+**Data.** Two fills of the same tank measured by de Miguel et al. 2016 (*Int. J. Hydrogen Energy* 41, 8606-8615,
+doi:10.1016/j.ijhydene.2016.03.158, open access). The curves were digitized from two later papers that replot them
+(`scripts/digitize_demiguel2016.py`):
 
 - **Fill A**, from Xie et al. 2023, Figs. 4 and 10: 30 C start, 0 C inlet, 2-77 MPa in about 188 s.
 - **Fill B**, from Molkov et al. 2019, Fig. 4: 25 C inlet, straight 2-77 MPa ramp in 250 s, 14 plotted points. Their
-  table gives a 20 C start, but the first plotted point (0.6 s) already reads 30 C, so both starts were run.
+  table gives a 20 C start, but the first plotted point (0.6 s) already reads 30 C, so both starts were run. The original
+  paper supports 20 C (see the next section).
 
 The figures are raster images. The axes fit the gridlines to 0.2 C and 0.2 s, and two other figures that replot Fill A
 agree with the trace to 0.35 C after 65 s. The first 30 s are left out of the statistics: temperature changes fast there,
@@ -241,6 +257,37 @@ domes together. Full results in `results/boss_bounding_study.csv`.
   bring the end error to about 0 K on both (Fill B from 20 C). So bosses alone could explain those two, but so could
   the Melideo & Desideri wall properties. That size has no source and is not adopted.
 
+### Ten fills from thermal equilibrium (`scripts/validate_jrc_equilibrium.py`)
+
+This is the cleanest Type IV check. Table 3 of de Miguel et al. 2016 gives final temperatures for ten fills of the same
+tank, 2-77 MPa. Each started only once gas, wall and surroundings were in equilibrium, and the delivery temperature was
+measured 10 cm from the tank. That removes the start-temperature and inlet assumptions behind the 6-12 K results above.
+Blind error in final gas temperature (K):
+
+| Fill time (s) | Delivery (C) | Start (C) | Measured final (C) | Molkov (primary) | Melideo & Desideri | SAE J2601 |
+|---|---|---|---|---|---|---|
+| 270 | 25 | 20 | 96.0 | +5.3 | +0.8 | +4.4 |
+| 270 | 25 | 50 | 111.6 | +3.3 | -0.4 | +2.5 |
+| 200 | 20 | 20 | 99.7 | +3.7 | -0.8 | +2.0 |
+| 200 | 20 | 50 | 111.1 | +4.7 | +1.1 | +3.3 |
+| 200 | 2 | 20 | 85.9 | +3.9 | +0.2 | +2.5 |
+| 200 | 2 | 50 | 97.3 | +4.9 | +2.1 | +3.7 |
+| 200 | -17 | 20 | 69.2 | +6.2 | +3.3 | +5.0 |
+| 200 | -17 | 50 | 81.8 | +5.7 | +3.8 | +4.9 |
+| 200 | -40 | 20 | 52.4 | +5.0 | +3.1 | +4.2 |
+| 200 | -40 | 50 | 63.2 | +6.2 | +5.2 | +5.7 |
+| **Mean** | | | | **+4.9** | **+1.9** | **+3.8** |
+
+- **The model runs a consistent 3-6 K hot with the primary set.** SoC is 0.6-1.3 percentage points low. This is the best
+  estimate of its Type IV error; I give it more weight than the 6-12 K from the older tables.
+- **It holds under the remaining assumptions.** The paper says the pressure rise is not linear but gives no numbers for
+  these fills: using Fill A's shape instead of a straight ramp raises the mean to +5.3 K. The h_scale band gives means of
+  +4.3 to +5.6 K.
+- **It settles Fill B's start temperature:** 20 C. The test appears here as the first row (96.0 C final, against 97.0 C
+  digitized), so the 20 C column above applies and the 30 C one does not.
+- **The error grows as the fuel gets colder** with the Melideo & Desideri set (about 0 K near 20 C, +3 to +5 K at -40 C), so
+  no published set removes it everywhere.
+
 ## Geometry study (`scripts/run_geometry_study.py`)
 
 125 L total storage (about 5 kg H2 at 70 MPa), 3 min fill 2 to 70 MPa, -40 C fuel, 20 C ambient, using the calibrated `h_scale`.
@@ -258,7 +305,7 @@ Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D, cited nom
   temperature); calibration moved peak temperatures 2.0-2.5 K cooler.
 
 Caveats: one fill duration, one ambient, constant fuel temperature, no hose or valve model, no J2601 warm-up ramp,
-equal flow split between parallel tanks, liner and composite thicknesses are generic, not cited.
+equal flow split between parallel tanks, one generic wall for every tank size (published liners run from 2.7 to 5 mm).
 
 ## Effect of the property backend
 
@@ -318,7 +365,7 @@ fastest standard fills. Several things the model leaves out push the other way:
 - It covers one generic tank, while a fill standard has to cover worst-case tanks.
 The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, both
 validations show the model over-predicting bulk temperature: by 4-8 K on the Woodfield 205 L and 39 L vessels and by
-4-12 K on the JRC Type IV tank. That errs on the cold-fuel side.)
+3-6 K on the best-documented JRC Type IV fills. That errs on the cold-fuel side.)
 
 **Monte Carlo (initial pressure 2 MPa, the hottest case).** 400 Latin-hypercube samples, the same samples reused at all
 50 (ambient, fill time) points (20,000 solves):
@@ -373,7 +420,7 @@ figure `figures/fig6_precooling_mc.png`.
 **Phase 2 limitations** (in addition to those above): one tank size and shape; linear pressure ramp (no J2601 ramp-rate
 tables or communication protocol); constant fuel temperature; no stratification or hot-soak; the Monte Carlo covers
 only the 2 MPa start; wall-property ranges span only three published sources (no measured data for these tanks);
-liner and composite thicknesses are generic.
+wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, see Model).
 
 ## Run
 
@@ -381,6 +428,8 @@ liner and composite thicknesses are generic.
     python scripts/validate_woodfield.py        # calibrates h_scale, writes the h_scale band, results + figures
     python scripts/validate_jrc_type4.py        # blind Type IV check (needs the h_scale results above)
     python scripts/validate_jrc_transient.py    # the same tank, two time-resolved fills
+    python scripts/validate_jrc_equilibrium.py  # the same tank, ten fills from thermal equilibrium
+    python scripts/wall_thickness_sensitivity.py  # generic wall against published dimensions
     python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
     python scripts/run_precooling_map.py        # Phase 2; about 1 h on 8 cores (--quick for a smoke test,
@@ -389,10 +438,7 @@ liner and composite thicknesses are generic.
 
 ## Next
 
-1. Narrow down the Type IV over-prediction (4-6 K on the documented fills, 6-12 K on the tabulated ones):
-   - get the original de Miguel et al. (2016) paper to settle Fill B's start temperature and the inlet histories;
-   - look for published boss geometry or boss temperature data for this tank.
-2. Cite liner and composite thicknesses for representative tanks (the JRC tank's liner is 2.7 mm, against the generic
-   4 mm used in the geometry study and Phase 2).
-3. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
-4. Add the station side (pre-cooler duty, compression energy).
+1. Narrow down the Type IV over-prediction (3-6 K on the ten equilibrium fills): look for published boss geometry, or
+   compare with a second Type IV tank (the HyTransfer 36 L tests).
+2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
+3. Add the station side (pre-cooler duty, compression energy).

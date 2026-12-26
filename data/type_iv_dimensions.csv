@@ -1,0 +1,6 @@
+tank,volume_L,inner_diameter_mm,liner_mm,liner_material,composite_mm,source
+JRC 29 L,28.9,230,2.7,HDPE,21.8,"Xie et al. 2023, Hydrogen 4, 1001, Table 1, doi:10.3390/hydrogen4040058"
+HyTransfer 36 L (Hexagon),36,261.8,3.8,polymer,27.8,"Xie et al. 2024, Int. J. Hydrogen Energy 70, 715, Table 1, doi:10.1016/j.ijhydene.2024.05.047 (inner diameter = outer 325 minus walls)"
+Passenger-car cylinder 24 L,24,203,3.0,PA6,20,"Energies 2023, 16(6), 2918, Table 1 (stated diameter taken as inner: it matches the volume)"
+DOE/Argonne reference 147 L,147.3,391,5.0,HDPE,37.4,"DOE Program Records 13010 (liner) and 15013 (composite, 15.64 hoop + 21.76 helical); inner diameter from Simmons, DOE AMR 2013, ST101"
+Heavy-duty cylinder 367 L,367,500,5.0,PA6,40,"Energies 2023, 16(6), 2918, Table 1 (stated diameter taken as inner: it matches the volume)"

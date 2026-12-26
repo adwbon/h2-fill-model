@@ -93,7 +93,7 @@ def predict(t: TankSpec, sc: FillScenario, props, h_scale: float) -> dict:
 
 # --------------------------------------------------------------------------- time-resolved fills (digitized)
 # Experiments of de Miguel et al. 2016, replotted by later authors; see scripts/digitize_demiguel2016.py.
-FILL_B_INITIAL_C = (20.0, 30.0)  # Molkov et al. Table 3 says 20 C; the first plotted measurement (0.6 s) reads 30 C
+FILL_B_INITIAL_C = (20.0, 30.0)  # Molkov et al. Table 3 says 20 C; first plotted point (0.6 s) reads 30 C; original paper: 20 C
 
 
 def load_transient(fill: str) -> pd.DataFrame:
@@ -111,3 +111,21 @@ def scenario_fill_A() -> FillScenario:
 def scenario_fill_B(T_initial_C: float = FILL_B_INITIAL_C[0]) -> FillScenario:
     """Molkov et al. 2019, Table 3 and Fig. 4(a): 25 C inlet, straight 2-77 MPa ramp in 250 s."""
     return scenario(25.0, T_initial_C, 2.0, 77.0, 250.0)
+
+
+# --------------------------------------------------------------------------- equilibrium-start fills
+def load_equilibrium() -> pd.DataFrame:
+    """de Miguel et al. 2016, Table 3 (Type IV): ten fills, 2-77 MPa, started with gas, wall and sleeve in equilibrium."""
+    return pd.read_csv(DATA / "equilibrium_fills.csv")
+
+
+def scenario_equilibrium(row, fillA_shape: bool = False) -> FillScenario:
+    """The sleeve is heated to the start temperature, so it is also the ambient. Linear pressure ramp by default; the
+    paper says the real profile is not linear, so ``fillA_shape`` rescales Fill A's digitized profile instead."""
+    T0 = row.T_initial_C + C0
+    sc = FillScenario(T_amb=T0, T_fuel=row.T_delivery_C + C0, P0=2e6, P_final=77e6, fill_time_s=row.fill_time_s,
+                      h_ext=H_EXT)
+    if fillA_shape:
+        t, P = scenario_fill_A().p_schedule
+        sc.p_schedule = (t / t[-1] * row.fill_time_s, 2e6 + (P - P[0]) / (P[-1] - P[0]) * 75e6)
+    return sc
