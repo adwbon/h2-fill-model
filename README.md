@@ -10,6 +10,7 @@ and therefore how much pre-cooling is needed?
 Validation is good for the 205 L vessel and shows a known over-prediction for thick-walled vessels (see below). A blind
 check on a 29 L Type IV tank (JRC data) shows the model over-predicting final gas temperature by 3-6 K (mean 4.9 K) on
 ten fills with well-defined starting conditions, and by 6-12 K on older tabulated fills where some inputs were assumed.
+A second Type IV tank (HyTransfer, 36 L) gives the same size of error: +4 to +6 K.
 
 ## Model
 
@@ -49,6 +50,9 @@ conductivity, which shows how loosely these properties are known. Earlier versio
 | Passenger car | 24 | 203 | 3.0 | 20 | 0.099 | *Energies* 2023, 16, 2918 |
 | DOE/Argonne reference design | 147 | 391 | 5.0 | 37.4 | 0.096 | DOE Program Records 13010 and 15013 |
 | Heavy-duty truck | 367 | 500 | 5.0 | 40 | 0.080 | *Energies* 2023, 16, 2918 |
+
+For the HyTransfer tank, sensor coordinates in de Miguel et al. (2016b) imply a composite of about 21 mm (0.080 D) instead
+of the 27.8 mm above, which Xie et al. traced from a drawing. The 21 mm value is used in its validation.
 
 The DOE reference is the closest match to the 125 L baseline (same 391 mm inner diameter; the model has 4 mm and
 39.1 mm). Swapping any published value into the model changes the allowed fuel temperature by at most 0.5 K for the 125 L
@@ -279,7 +283,7 @@ Blind error in final gas temperature (K):
 | **Mean** | | | | **+4.9** | **+1.9** | **+3.8** |
 
 - **The model runs a consistent 3-6 K hot with the primary set.** SoC is 0.6-1.3 percentage points low. This is the best
-  estimate of its Type IV error; I give it more weight than the 6-12 K from the older tables.
+  estimate of its error on this tank; I give it more weight than the 6-12 K from the older tables.
 - **It holds under the remaining assumptions.** The paper says the pressure rise is not linear but gives no numbers for
   these fills: using Fill A's shape instead of a straight ramp raises the mean to +5.3 K. The h_scale band gives means of
   +4.3 to +5.6 K.
@@ -287,6 +291,38 @@ Blind error in final gas temperature (K):
   digitized), so the 20 C column above applies and the 30 C one does not.
 - **The error grows as the fuel gets colder** with the Melideo & Desideri set (about 0 K near 20 C, +3 to +5 K at -40 C), so
   no published set removes it everywhere.
+
+## Second Type IV tank: HyTransfer 36 L, blind (`scripts/validate_hytransfer.py`)
+
+**Data.** A 36 L, 70 MPa Hexagon tank from the EU HyTransfer project, filled by two laboratories: the JRC (de Miguel et al.
+2016b, *Int. J. Hydrogen Energy* 41, 19447) and Air Liquide (reported by Xie et al. 2024). Unlike the JRC 29 L tank it has
+aluminium bosses. The primary wall properties are the set published for this tank (liner 0.414 W/m K, 914 kg/m3,
+1799 J/kg K; composite 0.616, 1365, 783). Property set and geometry were fixed before the first run. Sources, and which
+histories were read from plots, are in `data/hytransfer_36L/README.md`.
+
+| Fill | Gas uniformity | Measured gas (C) | Error, gas (K) | Measured interface (C) | Error, interface (K) |
+|---|---|---|---|---|---|
+| JRC, 3 mm injector, 2 g/s, 660 s | within 1.4 K | 62.9 | +4.4 | 51.7 | +4.7 |
+| JRC, 3 mm injector, 8 g/s, 186 s | within 1.9 K | 73.8 | +6.1 | 45.8 | +8.8 |
+| Air Liquide, 10 mm inlet, 2 g/s, 620 s | stratified, about 51 K | 68.9 | +3.7 | - | - |
+
+"Interface" is a thermocouple between the liner and the composite. Figure: `figures/fig9_validation_hytransfer.png`; all
+variants in `results/validation_hytransfer.csv`.
+
+- **The same over-prediction appears on a second tank.** With each tank's own published properties the model runs 3-6 K hot
+  on both. That makes an error in one laboratory's data, or in one tank's bosses, an unlikely full explanation.
+- **It depends on the property set, as before.** The other three sets give -1.2 to +5.7 K on the two JRC fills. None is
+  adopted: the primary set was chosen because it was published for this tank.
+- **A more conductive liner is not the answer.** Raising liner conductivity by 30 % lowers the gas error by only 1.0-1.4 K and
+  makes the interface error worse (+5.9 and +11.7 K).
+- **No single change fixes both temperatures.** A 5 mm liner cuts the interface error to +1.6 and +3.0 K but leaves the gas
+  at +4.1 and +6.0 K. An illustrative 2.5 kJ/K boss (no source) cuts the gas error to +1.4 and +3.3 K but leaves the
+  interface at +2.5 and +7.4 K.
+- **The error grows during the Air Liquide fill,** whose inlet history is known: about -4 K at 50 s, +3.7 K at the end. That is
+  what a missing heat sink would look like, though stratified gas and sensor averaging could contribute.
+- **Caveats.** The JRC inlet temperature is only given as an average, and 5 K on the inlet moves the gas by 3-4 K. The real
+  fuel was probably warmer early in the fill, which would raise the prediction. The interface sensor is a single point
+  near the top, in a gradient of roughly 5 K per mm, so its 8 g/s value deserves less weight.
 
 ## Geometry study (`scripts/run_geometry_study.py`)
 
@@ -365,7 +401,7 @@ fastest standard fills. Several things the model leaves out push the other way:
 - It covers one generic tank, while a fill standard has to cover worst-case tanks.
 The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, both
 validations show the model over-predicting bulk temperature: by 4-8 K on the Woodfield 205 L and 39 L vessels and by
-3-6 K on the best-documented JRC Type IV fills. That errs on the cold-fuel side.)
+3-6 K on the best-documented fills of two Type IV tanks. That errs on the cold-fuel side.)
 
 **Monte Carlo (initial pressure 2 MPa, the hottest case).** 400 Latin-hypercube samples, the same samples reused at all
 50 (ambient, fill time) points (20,000 solves):
@@ -429,6 +465,7 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
     python scripts/validate_jrc_type4.py        # blind Type IV check (needs the h_scale results above)
     python scripts/validate_jrc_transient.py    # the same tank, two time-resolved fills
     python scripts/validate_jrc_equilibrium.py  # the same tank, ten fills from thermal equilibrium
+    python scripts/validate_hytransfer.py       # a second Type IV tank (36 L)
     python scripts/wall_thickness_sensitivity.py  # generic wall against published dimensions
     python scripts/boss_bounding_study.py       # can the end bosses explain the Type IV over-prediction?
     python scripts/run_geometry_study.py        # uses the calibrated h_scale
@@ -438,7 +475,8 @@ wall thickness is not varied in the Monte Carlo (it matters by at most 0.5 K, se
 
 ## Next
 
-1. Narrow down the Type IV over-prediction (3-6 K on the ten equilibrium fills): look for published boss geometry, or
-   compare with a second Type IV tank (the HyTransfer 36 L tests).
+1. Explain the 3-6 K Type IV over-prediction, now seen on two tanks. The remaining candidates are heat stored in the bosses
+   and domes, which the 1-D wall leaves out, and temperature-dependent wall properties (HDPE heat capacity rises with
+   temperature; the model uses constants).
 2. Add an SOC <= 100 % stop condition, and a stratification or hot-spot margin.
 3. Add the station side (pre-cooler duty, compression energy).

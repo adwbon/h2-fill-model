@@ -1,0 +1,9 @@
+injector,flow_gps,T_gas_mean_C,T_gas_max_C,T_gas_min_C,T_liner_interface_C,T_top_wall_C,well_mixed
+3 mm,2,62.9,63.2,61.8,51.7,38.9,True
+6 mm,2,62.1,80.8,53.6,63.2,45.1,False
+10 mm,2,64.5,100.9,43.7,73.5,50.7,False
+4x3 mm,2,62.9,68.6,59.4,56.0,41.6,False
+3 mm,8,73.8,75.0,73.1,45.8,26.1,True
+6 mm,8,73.4,76.1,71.6,48.7,25.2,True
+10 mm,8,79.0,105.7,67.9,54.6,25.3,False
+4x3 mm,8,78.0,83.0,76.4,49.0,25.3,False

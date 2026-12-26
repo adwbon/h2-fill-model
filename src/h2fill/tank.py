@@ -152,6 +152,8 @@ class FillResult:
     mdot_peak: float
     backend: str
     t_fill_end: float = 0.0
+    T_interface: Optional[np.ndarray] = None  # liner/composite interface
+    T_outer: Optional[np.ndarray] = None  # outer surface
 
 
 # --------------------------------------------------------------------------- model
@@ -342,6 +344,10 @@ def simulate(
 
     Tg = Y_all[0]
     m = Y_all[1]
+    i = n_liner - 1  # last liner node; the interface lies between it and the first composite node
+    g_a, g_b = 1.0 / Rcond(rc[i], faces[i + 1], k[i]), 1.0 / Rcond(faces[i + 1], rc[i + 1], k[i + 1])
+    T_if = (g_a * Y_all[2 + i] + g_b * Y_all[3 + i]) / (g_a + g_b)
+    T_out = Y_all[1 + N] - (Y_all[1 + N] - sc.T_amb) * G_out * Rcond(rc[-1], faces[-1], k[-1])
     m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V
     j = int(np.argmax(Tg))
     return FillResult(
@@ -360,6 +366,8 @@ def simulate(
         mdot_peak=float(np.max(mdot)),
         backend=props.name,
         t_fill_end=float(t_end),
+        T_interface=T_if,
+        T_outer=T_out,
     )
 
 
