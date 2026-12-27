@@ -117,3 +117,8 @@ in-tank pressure or mass-flow record, averaged temperatures for the two 40 L fil
 The measurements come from Woodfield et al. 2008, Acosta et al. 2014, de Miguel et al. 2016, Melideo et al. 2015, Molkov et al. 2019, Xie et al. 2023
 and 2024, and Bourgeois et al. 2017. Full citations are in the [study pages](docs/) and in the README of each `data/` folder. No paper is
 redistributed here; please cite the original authors when using the digitized data.
+
+## Licence
+
+The code, documentation and figures are under the [MIT licence](LICENSE), © 2026 Adwoa Bonsu. The licence does not cover the published measurements in
+`data/`, which belong to their original authors; please cite them as described in each folder.
