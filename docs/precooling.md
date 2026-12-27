@@ -20,6 +20,9 @@ Grid: ambient -40 to 50 C (10 K steps) x initial pressure 2 / 5 / 10 / 20 MPa x 
 - Pre-cooling is needed at 90 of 200 points. The hardest case on the grid (50 C ambient, 2 MPa start, 2 min fill)
   needs fuel at -25.7 C. No point needs fuel colder than -40 C and none is infeasible.
 - At ambient -10 C and below, no pre-cooling is needed at any initial pressure or fill time.
+- **"None" assumes the fuel arrives at ambient temperature.** Hydrogen warms when throttled from high-pressure storage. With no cooler
+  at all, 29 of the 110 "none" points would exceed 85 C; an air cooler that brings the gas back to ambient is enough
+  ([station.md](station.md)).
 - Initial pressure matters as much as fill time. At 20 C ambient and 3 min: -13.2 C fuel from 2 MPa, -9.4 C from 5 MPa,
   -1.6 C from 10 MPa, and none from 20 MPa.
 - Every fill that ends exactly at the limit ends at 85 C and 70 MPa, so at 85.6 % state of charge (SOC). Colder fuel

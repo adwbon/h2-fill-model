@@ -22,4 +22,5 @@ Run from the repository root, in this order. `validate_woodfield.py` comes first
     python scripts/run_precooling_map.py        # Phase 2; about 30 min on 8 cores (--quick for a smoke test,
                                                 #   --plot-only to redraw figures from saved results)
     python scripts/hot_spot_study.py            # which injectors keep the gas mixed, and the cost of a hot-spot margin
+    python scripts/station_study.py             # cooling and compression energy at the station
     pytest -q

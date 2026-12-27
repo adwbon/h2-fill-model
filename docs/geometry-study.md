@@ -22,6 +22,8 @@ Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D, cited nom
 - **Splitting storage also raises the risk of hot spots.** Tanks filled in parallel share the flow, so each needs a smaller injector
   to stay mixed: 3.4 mm at most with 8 tanks in 3 min, against 9.5 mm with one (see [hot-spots.md](hot-spots.md)). The cooler average
   temperatures above only count if the gas is mixed.
+- **The warmer fuel saves little electricity at the station:** 0.07-0.08 kWh/kg from 1 to 8 tanks, although a third less heat has to be
+  removed ([station.md](station.md)).
 
 Caveats: one fill duration, one ambient, constant fuel temperature, no hose or valve model, no J2601 warm-up ramp,
 equal flow split between parallel tanks, one generic wall for every tank size (published liners run from 2.7 to 5 mm).

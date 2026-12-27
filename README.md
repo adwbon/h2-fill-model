@@ -22,8 +22,13 @@ eight tanks need injectors of 3.4 mm or less in a 3-minute fill, against 9.5 mm 
 of the tank, which this model does not calculate. [Details](docs/hot-spots.md)
 
 **Pre-cooling is needed at 90 of 200 operating points** for a single 125 L tank. The hardest case, a 2-minute fill at 50 °C ambient, needs fuel at
--25.7 °C. At -10 °C ambient and below, none is needed. Uncertain inputs move these fuel temperatures by a few degrees, and the tank
+-25.7 °C. At -10 °C ambient and below, fuel at ambient temperature is cold enough, although some of those fills need an air cooler,
+because hydrogen warms up as it leaves high-pressure storage. Uncertain inputs move these fuel temperatures by a few degrees, and the tank
 wall matters more than the gas-side heat transfer. [Map and Monte Carlo](docs/precooling.md)
+
+**At the station, more tanks save little electricity.** Going from one tank to eight removes about a third less heat per fill, but saves only
+0.07-0.08 kWh of electricity per kg of hydrogen: about 2 % of the energy per fill if the hydrogen is compressed from 2 MPa, 5 % from 20 MPa. A
+station that always chills to -40 °C saves nothing. [Station energy](docs/station.md)
 
 *These are model results for a generic tank, not a fuelling recommendation. Real standards must also cover hot-soaked vehicles, station
 warm-up and worst-case tanks.*
@@ -98,15 +103,14 @@ The saved results are in `results/`, so nothing needs rerunning to read them. [A
 | `tests/` | Automated tests |
 
 **All pages:** [model](docs/model.md) · [geometry study](docs/geometry-study.md) · [pre-cooling](docs/precooling.md) ·
-[hot spots](docs/hot-spots.md) · [calibration](docs/validation-woodfield.md) · [29 L tank](docs/validation-jrc-29l.md) ·
+[hot spots](docs/hot-spots.md) · [station](docs/station.md) · [calibration](docs/validation-woodfield.md) · [29 L tank](docs/validation-jrc-29l.md) ·
 [36 L tank](docs/validation-hytransfer-36l.md) · [40 L tank](docs/validation-hytransfer-40l.md) ·
 [causes of the error](docs/over-prediction-causes.md) · [running it](docs/running.md)
 
 ## Next
 
-1. Explain why the 40 L tank's measurements do not close an energy balance, and the 29 L tank's remaining error. Most useful would be
-   an in-tank pressure or mass-flow record, averaged temperatures for the two 40 L fills, or that tank's wall drawing.
-2. Add the station side (pre-cooler duty, compression energy).
+Explain why the 40 L tank's measurements do not close an energy balance, and the 29 L tank's remaining error. Most useful would be an
+in-tank pressure or mass-flow record, averaged temperatures for the two 40 L fills, or that tank's wall drawing.
 
 ## Sources
 

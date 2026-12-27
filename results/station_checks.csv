@@ -1,0 +1,8 @@
+quantity,source,published_kWh_per_kg,model_kWh_per_kg
+"Isothermal work, 2 to 35 MPa",DOE Program Record 9013,1.05,1.0466947337441492
+"Isothermal work, 2 to 70 MPa",DOE Program Record 9013,1.36,1.3599159839186072
+"Isothermal work, 2 to 88 MPa",DOE Program Record 9013,1.47,1.4777730230191557
+"Station compressor, 2 to 88 MPa",DOE Program Record 9013,3.0,3.1650682404131723
+"Compressor, 2 to 18 MPa, 5 stages",DOE/Argonne tank assessment 2010,1.6,1.468918820304053
+"Compressor, 18 to 87.5 MPa, 4 stages",DOE/Argonne tank assessment 2010,1.3,1.275120139314635
+"Heat to cool from 35 to -40 C, no throttling","Elgowainy, DOE APR 2015",0.3,0.31004431100523916
