@@ -1,0 +1,89 @@
+# The model and its inputs
+
+[Back to the README](../README.md)
+
+Script-independent: this page describes `src/h2fill/tank.py`, the property backend, and where the wall data come from.
+
+Gas is lumped (uniform temperature, density = m/V). Open-system energy balance:
+
+    m cv dT/dt = mdot (h_in - u - rho du/drho) - Q_gw        dm/dt = mdot
+
+The pressure follows a prescribed history (a linear ramp, or a measured P(t)); at each step the flow that
+satisfies `dP/dt` is solved algebraically from the EOS derivatives, so no flow profile is imposed. After the fill
+the model can run a no-flow hold period.
+
+The wall is a 1-D finite-volume model (liner + composite, 15 nodes), radial-cylindrical by default or a planar slab
+(as in the validation paper), with convection to ambient outside. Gas-to-wall heat transfer is a mixed
+natural/forced correlation (`Nu = 0.10 Ra^(1/3)` blended with `Nu = 0.023 Re^0.8 Pr^0.4`) times a multiplier
+`h_scale` **calibrated against experiment** (see [validation-woodfield.md](validation-woodfield.md)).
+
+**Type IV wall properties** (geometry study and Phase 2) are cited values. The nominal set is the one used by
+Kuroki et al. (2023), stated there to be close to the values set in SAE J2601. Two published sets for the JRC-tested 29 L Type IV
+tank and one measured on the HyTransfer 36 L tank complete the spread used in the Monte Carlo:
+
+| Source | Liner k (W/m K) | Liner rho (kg/m3) | Liner cp (J/kg K) | CFRP k, through thickness | CFRP rho | CFRP cp |
+|---|---|---|---|---|---|---|
+| Kuroki et al. 2023, *Energy Technol.* 11, 2300239, doi:10.1002/ente.202300239 (**nominal**) | 0.50 | 945 | 2100 | 0.50 | 1494 | 1120 |
+| Molkov, Dadashzadeh & Makarov 2019, *Int. J. Hydrogen Energy* 44, 4374, doi:10.1016/j.ijhydene.2018.12.115 | 0.385 | 945 | 1580 | 0.74 | 1494 | 1120 |
+| Melideo & Desideri 2024, *Int. J. Hydrogen Energy* 72, 1287, doi:10.1016/j.ijhydene.2024.05.444 | 0.51 | 950 | 1850 | 0.69 | 1578 | 1298 |
+| Bourgeois et al. 2017, *Int. J. Hydrogen Energy* 42, 13789, doi:10.1016/j.ijhydene.2017.01.165 (**measured**, 40 C row) | 0.38 | 954 | 2090 | 0.54 | 1442 | 1010 |
+
+The measured set varies with temperature. Its 40 C row is used because constants at that temperature reproduce the model's own
+result with the full variation to within 0.8 K (0.1 K on average, `scripts/measured_wall_precooling.py`); no experiment was
+involved in that choice. Xie et al. 2024 give other constants for the same 36 L tank, with a composite heat capacity about 27 %
+lower. They are left out because the measurement supersedes them.
+
+The two JRC-tank sets describe the same vessel yet differ by 18 % in liner volumetric heat capacity and 32 % in liner
+conductivity, which shows how loosely these properties are known. Earlier versions of this project used uncited
+"typical" values (liner 0.45 / 950 / 2300, CFRP 0.70 / 1550 / 1000); see "Effect of citing the wall properties" below.
+
+**Type IV wall thickness.** The generic wall (4 mm liner, composite 0.1 D) sits inside the published range:
+
+| Tank | Volume (L) | Inner diameter D (mm) | Liner (mm) | Composite (mm) | Composite / D | Source |
+|---|---|---|---|---|---|---|
+| JRC | 28.9 | 230 | 2.7 | 21.8 | 0.095 | Xie et al. 2023, doi:10.3390/hydrogen4040058 |
+| HyTransfer (Hexagon) | 36 | 262 | 3.8 | 27.8 | 0.106 | Xie et al. 2024, doi:10.1016/j.ijhydene.2024.05.047 |
+| Passenger car | 24 | 203 | 3.0 | 20 | 0.099 | *Energies* 2023, 16, 2918 |
+| DOE/Argonne reference design | 147 | 391 | 5.0 | 37.4 | 0.096 | DOE Program Records 13010 and 15013 |
+| Heavy-duty truck | 367 | 500 | 5.0 | 40 | 0.080 | *Energies* 2023, 16, 2918 |
+
+For the HyTransfer tank, sensor coordinates in de Miguel et al. (2016b) imply a composite of about 21 mm (0.080 D) instead
+of the 27.8 mm above, which Xie et al. traced from a drawing. The 21 mm value is used in its validation.
+
+The DOE reference is the closest match to the 125 L baseline (same 391 mm inner diameter; the model has 4 mm and
+39.1 mm). Swapping any published value into the model changes the allowed fuel temperature by at most 0.5 K for the 125 L
+tank and 0.8 K for the smallest (15.6 L) tank of the geometry study (`scripts/wall_thickness_sensitivity.py`). That is
+well below the other uncertainties, so the generic values were kept. Details in `data/type_iv_dimensions.csv`.
+
+Properties come from CoolProp (Leachman EOS) when installed, otherwise a built-in Abel-Noble approximation
+(about 1 % density error at 70 MPa). All numbers in this project were produced with CoolProp 8.1.0 (HEOS backend). The model
+was first developed with the built-in approximation; switching to CoolProp moved every result by about 1 K or less
+and changed no conclusion (see "Effect of the property backend" below).
+
+## Effect of the property backend
+
+Re-running everything with CoolProp instead of the built-in Abel-Noble approximation (this comparison was made with the
+earlier, uncited wall properties):
+
+- Calibrated `h_scale` changed from 5.14 to 5.2.
+- Validation peak errors changed by -0.5 to +0.2 K. The pattern (always over-predicting, about as much as the authors'
+  model, worst for vessel C) did not change.
+- Geometry study: peak temperatures 0.7-1.1 K cooler, allowed fuel temperatures 0.5-1.0 K warmer. The 1-to-8-tank effect
+  shrank slightly (8.4 to 8.1 K in peak temperature, 20.6 to 20.1 K in fuel temperature). No conclusion changed.
+
+The property approximation is therefore a small error source next to the validation errors. One testing gap:
+the pytest suite runs full fills only with the built-in backend. CoolProp is checked against it in
+`scripts/check_coolprop.py` (density within 1 %, peak temperature for one fill within 1.3 K), but no automated
+test runs a full fill with CoolProp.
+
+## Effect of citing the wall properties
+
+Replacing the uncited "typical" Type IV values with the cited nominal set changed:
+- Geometry study: peak temperatures 0.2-0.3 K warmer and allowed fuel temperatures 0.4-1.1 K colder. The 1-to-8-tank
+  effect is almost unchanged (8.1 to 8.0 K in peak temperature, 20.1 to 19.5 K in fuel temperature).
+- Pre-cooling map: where pre-cooling was needed before and after, the required fuel is 0.1-2.6 K colder (0.9 K on
+  average). 90 of 200 points now need pre-cooling (was 87).
+- Monte Carlo: the sensitivity ranking changed for long fills (see [precooling.md](precooling.md)). The old +/-20 % judgment range made the
+  composite look unimportant.
+
+The validation, and therefore h_scale, is unaffected: the Woodfield vessels use their own published properties.

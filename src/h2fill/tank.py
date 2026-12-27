@@ -1,6 +1,6 @@
 """Lumped-gas / 1-D wall model of a hydrogen vehicle tank during (and after) a fill.
 
-Governing equations (see README for the derivation and assumptions)
+Governing equations (see docs/model.md for the assumptions)
 -------------------------------------------------------------------
 Gas (uniform T_g, rho = m/V), open-system energy balance:
 
