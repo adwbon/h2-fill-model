@@ -9,8 +9,8 @@ Tanks are generic Type IV (4 mm HDPE liner, composite thickness 0.1 D, cited nom
 
 ![Peak gas temperature and allowed fuel temperature against surface area per volume](../figures/fig2_surface_to_volume_effect.png)
 
-- Splitting storage into more, smaller tanks lowers peak gas temperature (60.9 C with 1 tank to 52.9 C with 8, an 8.0 K
-  drop) and raises the warmest fuel temperature that still meets the 85 C limit by 19.5 K (-13.2 C to +6.3 C).
+- Splitting storage into more, smaller tanks lowers peak gas temperature (60.9 C with 1 tank to 52.8 C with 8, 8.0 K
+  before rounding) and raises the warmest fuel temperature that still meets the 85 C limit by 19.5 K (-13.2 C to +6.3 C).
 - The trend follows surface-area-to-volume ratio: the single-tank L/D sweep falls on the same line as the multi-tank sweep
   (every L/D point within 0.1 K of a fit to the multi-tank points).
 - Composite thickness has no measurable effect over a 3-minute fill (fixed 39 mm wall vs thickness scaled with D: at most

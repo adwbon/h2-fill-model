@@ -23,4 +23,5 @@ Run from the repository root, in this order. `validate_woodfield.py` comes first
                                                 #   --plot-only to redraw figures from saved results)
     python scripts/hot_spot_study.py            # which injectors keep the gas mixed, and the cost of a hot-spot margin
     python scripts/station_study.py             # cooling and compression energy at the station
+    streamlit run app/streamlit_app.py          # the web app, see app.md
     pytest -q

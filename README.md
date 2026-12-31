@@ -12,7 +12,7 @@ This project asks two questions:
 ## Main results
 
 **More, smaller tanks run cooler.** For 125 L of storage filled in 3 minutes with -40 °C fuel, going from one tank to eight lowers the
-peak gas temperature from 60.9 to 52.9 °C. Seen the other way, the fuel can be 19.5 °C warmer and still meet the limit. What matters is
+peak gas temperature from 60.9 to 52.8 °C. Seen the other way, the fuel can be 19.5 °C warmer and still meet the limit. What matters is
 the wall area per litre; tank count and tank shape fall on the same line.
 
 ![Peak gas temperature falls, and the allowed fuel temperature rises, as surface area per volume increases](figures/fig2_surface_to_volume_effect.png)
@@ -59,6 +59,9 @@ One parameter was calibrated, on one fill. Everything else is a prediction, with
   shares it.
 - **The calibrated multiplier (`h_scale`) partly absorbs that error.** It is also only known to within a factor of about two either way.
 - **It was calibrated on aluminium-lined tanks** and is applied to plastic-lined ones. There it changes the result by only about 1 °C.
+- **Some results go beyond the tests.** The smallest tank tested was 29 L, but with eight tanks each holds 15.6 L. The fastest fill took about
+  3 minutes and the coldest tank started at -13.5 °C, so 88 of the 200 map points are outside that: the 2-minute fills, and ambients of -20 °C and
+  below.
 - **The gas has one temperature.** Hot spots are checked with a mixing rule, not calculated.
 - **The main results use one generic plastic-lined tank** without bosses, a straight pressure ramp and constant fuel temperature. The one
   measured wall would need fuel 0.7-3.9 °C colder; bosses would act the other way.
@@ -77,6 +80,14 @@ pip install -r requirements.txt
 pytest -q
 python scripts/run_geometry_study.py
 ```
+
+**Or use the web app:** enter the tanks and the fill, run it, and download the results. [What it does](docs/app.md)
+
+```bash
+streamlit run app/streamlit_app.py
+```
+
+[![The web app](docs/app-screenshot.jpg)](docs/app.md)
 
 A single fill in Python:
 
@@ -97,6 +108,7 @@ The saved results are in `results/`, so nothing needs rerunning to read them. [A
 | Folder | Contents |
 |---|---|
 | [docs/](docs/) | One page per study: method, results, caveats |
+| `app/` | The web app |
 | `src/h2fill/` | The model, tank data loaders and pre-cooling solver |
 | `scripts/` | One script per study, each writing to `results/` and `figures/` |
 | `data/` | Digitized and transcribed measurements, each folder with its sources |
@@ -105,7 +117,7 @@ The saved results are in `results/`, so nothing needs rerunning to read them. [A
 **All pages:** [model](docs/model.md) · [geometry study](docs/geometry-study.md) · [pre-cooling](docs/precooling.md) ·
 [hot spots](docs/hot-spots.md) · [station](docs/station.md) · [calibration](docs/validation-woodfield.md) · [29 L tank](docs/validation-jrc-29l.md) ·
 [36 L tank](docs/validation-hytransfer-36l.md) · [40 L tank](docs/validation-hytransfer-40l.md) ·
-[causes of the error](docs/over-prediction-causes.md) · [running it](docs/running.md)
+[causes of the error](docs/over-prediction-causes.md) · [web app](docs/app.md) · [running it](docs/running.md)
 
 ## Next
 

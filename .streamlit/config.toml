@@ -1,0 +1,13 @@
+[browser]
+gatherUsageStats = false      # no usage data is sent to Streamlit
+
+[server]
+showEmailPrompt = false
+address = "localhost"         # only this computer can open the app; remove this line to host it
+
+[client]
+toolbarMode = "viewer"         # hides the developer buttons
+
+[theme]
+base = "light"
+primaryColor = "#257de0"
