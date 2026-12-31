@@ -1,9 +1,10 @@
 [browser]
-gatherUsageStats = false      # no usage data is sent to Streamlit
+gatherUsageStats = false      # no usage data is sent to Streamlit (its hosting service overrides this)
 
 [server]
 showEmailPrompt = false
-address = "localhost"         # only this computer can open the app; remove this line to host it
+# No address is set, because a hosting service has to reach the app. To let only your own computer open it, start it with
+# --server.address localhost
 
 [client]
 toolbarMode = "viewer"         # hides the developer buttons

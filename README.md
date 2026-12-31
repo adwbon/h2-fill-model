@@ -89,7 +89,7 @@ python scripts/run_geometry_study.py
 **Or use the web app:** enter the tanks and the fill, run it, and download the results. [What it does](docs/app.md)
 
 ```bash
-streamlit run app/streamlit_app.py
+streamlit run app/streamlit_app.py --server.address localhost
 ```
 
 [![The web app](docs/app-screenshot.jpg)](docs/app.md)

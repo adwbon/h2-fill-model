@@ -1,0 +1,8 @@
+# Only what the web app needs, at the versions it was tested with. Streamlit Community Cloud reads this file when it hosts the app.
+# To run the whole project, use requirements.txt in the main folder instead.
+CoolProp==8.1.0
+matplotlib==3.10.9
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+streamlit==1.65.0

@@ -12,11 +12,24 @@ From the repository root, with the environment from the README active:
 
 ```bash
 pip install -r requirements.txt
-streamlit run app/streamlit_app.py
+streamlit run app/streamlit_app.py --server.address localhost
 ```
 
-It opens in your browser. It runs on your computer only: other computers cannot reach it, and usage statistics are turned off
-(`.streamlit/config.toml`). Press Ctrl+C in the terminal to stop it.
+It opens in your browser. `--server.address localhost` means only your own computer can open it; without that, others on the same network could too.
+Usage statistics are turned off (`.streamlit/config.toml`). Press Ctrl+C in the terminal to stop it.
+
+## Host it online
+
+[Streamlit Community Cloud](https://share.streamlit.io) hosts it for free from the GitHub repository. Choose *Create app*, then:
+
+| Setting | Value |
+|---|---|
+| Repository, branch | `adwbon/h2-fill-model` (or your fork), `main` |
+| Main file path | `app/streamlit_app.py` |
+| Python version (advanced settings) | 3.12 |
+
+It installs the packages in `app/requirements.txt`, and updates itself whenever `main` changes on GitHub. The hosted app stores nothing that visitors enter,
+but Streamlit does collect usage statistics there.
 
 ## What you can enter
 
