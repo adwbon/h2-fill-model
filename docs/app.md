@@ -30,7 +30,8 @@ Usage statistics are turned off (`.streamlit/config.toml`). Press Ctrl+C in the 
 | Main file path | `app/streamlit_app.py` |
 | Python version (advanced settings) | 3.12 (3.14 fails, because the pinned `numpy` has no package for it) |
 
-It installs the packages in `app/requirements.txt`, and updates itself whenever `main` changes on GitHub. The hosted app stores nothing that visitors enter,
+It installs the packages in `app/requirements.txt`, and updates itself whenever `main` changes on GitHub. It does so without restarting, so the page reloads the model when its files have changed. If it ever
+shows an error after an update, choose *Manage app*, then *Reboot*. The hosted app stores nothing that visitors enter,
 but Streamlit does collect usage statistics there.
 
 ## Two types of fill

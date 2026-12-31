@@ -8,10 +8,19 @@ from pathlib import Path
 import altair as alt
 import streamlit as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+SRC = Path(__file__).resolve().parents[1] / "src"
+sys.path.insert(0, str(SRC))
+# The hosted app is updated without a restart: this page is read again, but h2fill would stay in memory as it was. Load it again if it changed.
+stamp = max(f.stat().st_mtime_ns for f in (SRC / "h2fill").glob("*.py"))
+if "h2fill" in sys.modules and getattr(sys.modules["h2fill"], "loaded_from", None) != stamp:
+    for name in [m for m in sys.modules if m.split(".")[0] == "h2fill"]:
+        del sys.modules[name]
+    st.session_state.clear()  # results of the old version
 from h2fill.interface import (  # noqa: E402
     CAVEATS, CAVEATS_LARGE, COLOURS, CUSTOM, LARGE, LARGE_WALLS, P_MAX_MPA, STEEL_WALL, T_LIMIT_C, TEMPERATURES, VEHICLE, VESSELS, WALLS, Inputs, problems, run, with_type)
 from h2fill.large import TRAILER  # noqa: E402
+
+sys.modules["h2fill"].loaded_from = stamp
 
 st.set_page_config(page_title="Hydrogen Tank Fill Simulator", layout="wide")
 D = Inputs()

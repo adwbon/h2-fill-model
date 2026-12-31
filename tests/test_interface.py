@@ -1,6 +1,7 @@
 """The web app: same numbers as the published results, readable errors, and exports that can be read back."""
 import io
 import json
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -339,6 +340,16 @@ def test_type_3_tested_ranges_match_the_data():
     assert T["fuel_C"] == (pytest.approx(min(inlet + z_in), abs=0.6), pytest.approx(w.T_inlet_C.max(), abs=0.5))
     assert T["start_C"] == (pytest.approx(w.T0_C.min(), abs=0.1), pytest.approx(max(g[0] for _, _, g in z), abs=0.1))
     assert T["final_MPa"] == (pytest.approx(min(s.p_schedule[1][-1] for s, _, _ in z) / 1e6, abs=0.1), pytest.approx(d.P_inlet_bar.last().max() / 10, abs=0.1))
+
+
+def test_page_reloads_the_model_after_an_update_without_a_restart(page):
+    """The host replaces the files while the app is running, and old modules stay in memory."""
+    old = sys.modules["h2fill.interface"]
+    page.run()
+    assert sys.modules["h2fill.interface"] is old
+    sys.modules["h2fill"].loaded_from = 0
+    page.run()
+    assert not page.exception and page.metric[0].value == "63.5 °C" and sys.modules["h2fill.interface"] is not old
 
 
 def test_page_runs_a_type_3_vessel(page):
