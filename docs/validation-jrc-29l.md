@@ -63,8 +63,8 @@ the reported values. Figure: `figures/fig7_validation_jrc_type4.png`; full resul
   The tank's stainless-steel end bosses were tested as a bounding study (further down this page): they can explain only part of
   the gap.
 
-- **What it means for the rest of the project:** the model is conservative (too hot) on both Type III and Type IV
-  tanks. The Phase 2 map therefore probably asks for colder fuel than a real tank of that geometry needs. The size of
+- **What it means for the rest of the project:** the model is conservative (too hot) on small Type III and Type IV
+  tanks. (Later tests above 205 L found it about right, then too cold: [large tanks](large-tanks.md).) The Phase 2 map therefore probably asks for colder fuel than a real tank of that geometry needs. The size of
   that margin for the 125 L generic tank is not quantified.
 - **The wall properties are not pinned down.** On these seven fills all three property sets over-predict. On the
   time-resolved fills below the Melideo & Desideri set ends within about 1 K, but choosing it for that reason would be

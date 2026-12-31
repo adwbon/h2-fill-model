@@ -106,7 +106,7 @@ end equally full, which makes the comparison between fuel temperatures fairer th
   Real units use a large cold mass to flatten the peak: the optimum in Elgowainy et al. is a 13 kW refrigerator with 1400 kg of metal. So
   the peak rates here are heat-removal rates, not refrigerator ratings, and how much smaller the equipment could be depends on that mass.
 - The COP formula is used from 0 to 50 C ambient. I could not confirm the range it was fitted to.
-- The fuel temperatures come from the fill model, which tends to predict gas that is too hot and leaves out bosses. Real tanks may allow
+- The fuel temperatures come from the fill model, which tends to predict gas that is too hot on tanks of this size and leaves out bosses. Real tanks may allow
   warmer fuel than used here.
 - Costs are not considered.
 

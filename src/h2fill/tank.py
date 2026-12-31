@@ -1,4 +1,4 @@
-"""Lumped-gas / 1-D wall model of a hydrogen vehicle tank during (and after) a fill.
+"""Lumped-gas / 1-D wall model of a hydrogen tank, from vehicle tanks to trailer vessels, during (and after) a fill.
 
 Governing equations (see docs/model.md for the assumptions)
 -------------------------------------------------------------------
@@ -8,13 +8,15 @@ Gas (uniform T_g, rho = m/V), open-system energy balance:
 
 Mass:                dm/dt = mdot
 Pressure schedule:   dP/dt prescribed (linear ramp, or a measured P(t)) -> solved for mdot each step
+or constant flow:     mdot prescribed -> pressure follows from the mass and temperature
 Wall:                C_i dT_i/dt = conduction in/out of node i  (liner + composite layers),
                      radial-cylindrical (default) or planar slab
 Gas-wall heat flux:  Q_gw = (T_g - T_w0) / (1/(h A) + R_half-node)
 
 ``h`` is either a mixed natural/forced convection correlation with calibration multiplier ``h_scale``
 (default), a constant (``h_model="constant"``, as assumed by Woodfield et al. 2008), or the injector correlation of
-Bourgeois et al. 2017 (``h_model="injector"``, used only for the HyTransfer 36 L tank it was measured on).
+Bourgeois et al. 2017 (``h_model="injector"``, used only for the HyTransfer 36 L tank it was measured on), or the one Roy Chowdhury et al.
+2026 fitted to a 1544 L tank (``h_model="large_tank"``, used only for large vessels).
 After the fill ends, ``t_after`` seconds of hold (mdot = 0) can be simulated.
 """
 from __future__ import annotations
@@ -157,25 +159,40 @@ class FillScenario:
     h_ext: float = 8.0  # W/m2/K outer surface to ambient
     T_limit: float = T_GAS_LIMIT  # K (85 C)
     p_schedule: Optional[tuple] = None  # (t_array_s, P_array_Pa): measured pressure history
+    # kg/s into this tank: a constant flow instead of a pressure schedule (fill_time_s is then ignored). The fill ends at P_final or
+    # at one of the stops below.
+    mdot: Optional[float] = None
     t_after: float = 0.0  # s of hold (no flow) simulated after the fill ends
     T_init: Optional[float] = None  # K; initial gas and wall temperature if different from T_amb
-    # Stop the fill early once the state of charge (gas density over that at 70 MPa and 15 C) reaches this value, e.g. 1.0.
+    p_nwp: float = P_NWP  # Pa; rated (settled) pressure at 15 C, which defines 100 % state of charge
+    # Stop the fill early once the state of charge (gas density over that at p_nwp and 15 C) reaches this value, e.g. 1.0.
     # None (the default, used by every validation) always fills to the final pressure. The studies use ``complete_fill``.
     soc_stop: Optional[float] = None
     # Stop the fill early once the gas reaches this temperature (K). None (the default, used by every validation) lets it go on.
     T_stop: Optional[float] = None
 
 
-def complete_fill(T_amb: float, P0: float, time_to_nwp_s: float, T_limit: float = T_GAS_LIMIT, **kw) -> FillScenario:
+def complete_fill(T_amb: float, P0: float, time_to_nwp_s: float, T_limit: float = T_GAS_LIMIT, p_nwp: float = P_NWP, **kw) -> FillScenario:
     """A fill that ends when the tank is full, as used by all the studies.
 
     Pressure rises in a straight line, reaching 70 MPa after ``time_to_nwp_s``, and keeps rising at that rate until the first of:
     100 % state of charge, gas at ``T_limit`` (85 C), or 87.5 MPa. The last is a backstop: a full tank at 85 C is at 87.3 MPa.
+    For vessels with another rated pressure ``p_nwp``, the same rule applies with 1.25 times that pressure.
     """
-    if not P0 < P_NWP:
-        raise ValueError("the starting pressure must be below 70 MPa")
-    return FillScenario(T_amb=T_amb, P0=P0, P_final=P_MAX, fill_time_s=time_to_nwp_s * (P_MAX - P0) / (P_NWP - P0), T_limit=T_limit,
-                        T_stop=T_limit, soc_stop=1.0, **kw)
+    if not P0 < p_nwp:
+        raise ValueError(f"the starting pressure must be below {p_nwp / 1e6:g} MPa")
+    p_max = 1.25 * p_nwp
+    return FillScenario(T_amb=T_amb, P0=P0, P_final=p_max, fill_time_s=time_to_nwp_s * (p_max - P0) / (p_nwp - P0), T_limit=T_limit,
+                        T_stop=T_limit, soc_stop=1.0, p_nwp=p_nwp, **kw)
+
+
+def complete_fill_at_flow(T_amb: float, P0: float, mdot: float, T_limit: float = T_GAS_LIMIT, p_nwp: float = P_NWP, **kw) -> FillScenario:
+    """As ``complete_fill``, with a constant flow ``mdot`` (kg/s into this tank) instead of a steady pressure rise."""
+    if not mdot > 0:
+        raise ValueError("the flow must be above zero")
+    if not P0 < p_nwp:
+        raise ValueError(f"the starting pressure must be below {p_nwp / 1e6:g} MPa")
+    return FillScenario(T_amb=T_amb, P0=P0, P_final=1.25 * p_nwp, mdot=mdot, T_limit=T_limit, T_stop=T_limit, soc_stop=1.0, p_nwp=p_nwp, **kw)
 
 
 @dataclass
@@ -346,8 +363,15 @@ def simulate(
     N = main.N
     NW = N * len(walls)
 
-    # ---- pressure schedule -------------------------------------------------------------------
-    if sc.p_schedule is not None:
+    # ---- pressure schedule or constant flow -----------------------------------------------------
+    if sc.mdot is not None:
+        if sc.p_schedule is not None:
+            raise ValueError("give either a constant flow or a pressure history, not both")
+        P0 = sc.P0
+        T_start = sc.T_amb if sc.T_init is None else sc.T_init
+        # long enough to pass P_final even if the gas stays very cold; the event below ends the fill there
+        t_start, t_end = 0.0, V * (props.rho_PT(sc.P_final, 200.0) - props.rho_PT(P0, T_start)) / sc.mdot
+    elif sc.p_schedule is not None:
         ts, Ps = np.asarray(sc.p_schedule[0], float), np.asarray(sc.p_schedule[1], float)
         pch = PchipInterpolator(ts, Ps)
         dpch = pch.derivative()
@@ -372,12 +396,16 @@ def simulate(
         nu = mu / rho
         alpha = kg / (rho * cp)
         Ra = G * beta * max(abs(Tg - Tw0), 0.05) * D ** 3 / (nu * alpha)
+        if h_model == "large_tank":
+            # Roy Chowdhury et al. 2026, Eq. 3 with a = 0.01, b = 0.352, c = 0.035, d = 0.67; Re on injector diameter; h_scale not applied
+            return (0.01 * Ra ** 0.352 + 0.035 * (4.0 * max(mdot, 0.0) / (np.pi * mu * d_inj)) ** 0.67) * kg / D
         h_n = c_nat * Ra ** (1.0 / 3.0) * kg / D
         Re = 4.0 * max(mdot, 0.0) / (np.pi * D * mu)
         h_f = 0.023 * Re ** 0.8 * Pr ** 0.4 * kg / D
         return h_scale * (h_n ** 3 + h_f ** 3) ** (1.0 / 3.0)
 
     last = {"mdot": 0.0}
+    implicit_h = h_model in ("injector", "large_tank")  # h depends strongly on the flow
     has_boss = tank.boss_area > 0.0 and tank.boss_heat_capacity > 0.0
 
     def make_rhs(filling: bool, full: bool = False):
@@ -396,7 +424,8 @@ def simulate(
                 Q_boss = h * tank.boss_area * (Tg - y[2 + NW]) if has_boss else 0.0
                 return h, parts, Q, Q_boss, -(Q + Q_boss) / (m * cv)
 
-            h, parts, Q, Q_boss, b0 = exchange(last["mdot"] if filling and h_model != "injector" else 0.0)
+            fixed = sc.mdot is not None and filling
+            h, parts, Q, Q_boss, b0 = exchange(sc.mdot if fixed else last["mdot"] if filling and not implicit_h else 0.0)
 
             if filling:
                 u = props.u(Tg, rho)
@@ -405,8 +434,8 @@ def simulate(
                 Pt = props.dP_dT(Tg, rho)
                 Pr_ = props.dP_drho(Tg, rho)
                 a = (h_in - u - rho * urho) / (m * cv)
-                mdot = (dPdt(t) - Pt * b0) / (Pt * a + Pr_ / V)
-                if h_model == "injector":
+                mdot = sc.mdot if fixed else (dPdt(t) - Pt * b0) / (Pt * a + Pr_ / V)
+                if implicit_h and not fixed:
                     # h depends directly on the flow, so the two are solved together (the lagged value used by the
                     # default correlation makes this one too rough for the integrator)
                     for _ in range(50):
@@ -439,7 +468,7 @@ def simulate(
 
     n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
     t1 = np.linspace(t_start, t_end, n1)
-    m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V  # mass at 100 % state of charge
+    m_ref = props.rho_PT(sc.p_nwp, T_REF_SOC) * V  # mass at 100 % state of charge
     events = []
     if sc.soc_stop is not None:
         if y0[1] >= sc.soc_stop * m_ref:
@@ -457,9 +486,15 @@ def simulate(
             return y[0] - sc.T_stop
 
         events.append(hot_event)
+    if sc.mdot is not None:
+        def pressure_event(t, y):
+            return props.P(y[0], y[1] / V) - sc.P_final
+
+        events.append(pressure_event)
     for e in events:
         e.terminal, e.direction = True, 1.0
-    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=t1, rtol=rtol, atol=1e-8, events=events or None)
+    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=None if sc.mdot is not None else t1, rtol=rtol, atol=1e-8,
+                     events=events or None, dense_output=sc.mdot is not None)
     if not sol1.success:
         raise RuntimeError(f"integration failed: {sol1.message}")
     T_all, Y_all = sol1.t, sol1.y
@@ -470,6 +505,9 @@ def simulate(
         stopped_by, t_end = events[k].__name__, float(sol1.t_events[k][-1])
         keep = T_all < t_end
         T_all, Y_all = np.append(T_all[keep], t_end), np.column_stack([Y_all[:, keep], sol1.y_events[k][-1]])
+    if sc.mdot is not None:  # the end was not known beforehand, so space the output evenly over the actual fill
+        T_all = np.linspace(t_start, t_end, n1)
+        Y_all = np.column_stack([sol1.sol(T_all[:-1]), Y_all[:, -1]])
     fill_mask = np.ones(T_all.size, bool)
 
     if sc.t_after > 0:

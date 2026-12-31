@@ -2,24 +2,27 @@
 
 [Back to the README](../README.md)
 
-Script-independent: this page describes `src/h2fill/tank.py`, the property backend, and where the wall data come from.
+This page describes `src/h2fill/tank.py`, the property backend, and where the wall data come from. The same model is used for vehicle tanks and for
+[large tanks and trailers](large-tanks.md). Tank types are written as Type III and IV on the older pages and as 3 and 4 on the newer ones: metal liner and plastic liner, both
+fully wrapped in composite.
 
 Gas is lumped (uniform temperature, density = m/V). Open-system energy balance:
 
     m cv dT/dt = mdot (h_in - u - rho du/drho) - Q_gw        dm/dt = mdot
 
 The pressure follows a prescribed history (a linear ramp, or a measured P(t)); at each step the flow that
-satisfies `dP/dt` is solved algebraically from the EOS derivatives, so no flow profile is imposed. After the fill
+satisfies `dP/dt` is solved algebraically from the EOS derivatives, so no flow profile is imposed. For large tanks the flow is constant instead, and the pressure follows from the mass and temperature. After the fill
 the model can run a no-flow hold period.
 
-The wall is a 1-D finite-volume model (liner + composite, 15 nodes), radial-cylindrical by default or a planar slab
+The wall is a 1-D finite-volume model (liner + composite, 15 nodes; for steel vessels both layers are steel), radial-cylindrical by default or a planar slab
 (as in the validation paper), with convection to ambient outside. Gas-to-wall heat transfer is a mixed
 natural/forced correlation (`Nu = 0.10 Ra^(1/3)` blended with `Nu = 0.023 Re^0.8 Pr^0.4`) times a multiplier
-`h_scale` **calibrated against experiment** (see [validation-woodfield.md](validation-woodfield.md)).
+`h_scale` **calibrated against experiment** (see [validation-woodfield.md](validation-woodfield.md)). Two published correlations are available instead: one measured on the 36 L tank
+(`h_model="injector"`) and one for [large tanks](large-tanks.md) (`h_model="large_tank"`), where the calibrated one reads a few degrees cold on the largest. They are used only for comparison.
 
 ## When a fill ends
 
-In the validations, the fill follows the measured pressure. In the geometry, pre-cooling, hot-spot and station studies and in the [web app](app.md), pressure rises in a straight
+In the validations, the fill follows the measured pressure. In the geometry, pre-cooling, hot-spot and station studies and for vehicle tanks in the [web app](app.md), pressure rises in a straight
 line and keeps rising at the same rate after 70 MPa, until the first of these (`h2fill.tank.complete_fill`):
 
 - the tank is 100 % full, meaning the gas density at 70 MPa and 15 C;
@@ -32,12 +35,14 @@ moment; a real station has to estimate how full the tank is from pressure and te
 - **Fill times are times to 70 MPa.** A "3 minute fill" sets how fast the pressure rises. Filling completely can take up to 35 % longer, or slightly less
   time for cold tanks that are full before 70 MPa.
 - **"Warmest allowed fuel"** is the warmest constant fuel temperature that still fills the tank completely before the gas reaches 85 C.
+- **Other rated pressures.** 100 % full and the pressure limit follow the rated pressure `p_nwp`, 70 MPa unless stated. The [trailer study](large-tanks.md) uses 166 and 250 bar, with
+  each vessel's own temperature limit, and a constant flow instead of a steady pressure rise.
 - **Until December 2026 these studies ended at 70 MPa,** which left warm tanks only 86-92 % full. All of them were rerun. The comparisons of older model versions
   further down this page were not, because they only show the effect of one change at a time.
 
 ## Wall data
 
-**Type IV wall properties** (geometry study and Phase 2) are cited values. The nominal set is the one used by
+**Type IV wall properties** (geometry study, pre-cooling map and large type 4 vessels) are cited values. The nominal set is the one used by
 Kuroki et al. (2023), stated there to be close to the values set in SAE J2601. Two published sets for the JRC-tested 29 L Type IV
 tank and one measured on the HyTransfer 36 L tank complete the spread used in the Monte Carlo:
 

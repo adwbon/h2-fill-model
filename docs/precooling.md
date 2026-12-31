@@ -41,7 +41,7 @@ fastest standard fills. Several things the model leaves out push the other way:
 The absolute numbers are for this generic tank and model, not a fuelling recommendation. (Against that, the
 validations show the model over-predicting bulk temperature: by 4-8 K on the Woodfield 205 L and 39 L vessels, by 3-6 K on the
 29 L Type IV tank, and by 0-6 K on the 36 L one with its measured wall but no bosses, as in Phase 2. That errs on the cold-fuel
-side. The measured wall below pushes the other way, so the net direction for a real tank is not established.)
+side. On tanks above 205 L the model reads about right or too cold ([large tanks](large-tanks.md)), so do not carry this over to them. The measured wall below pushes the other way, so the net direction for a real tank is not established.)
 
 **Monte Carlo (initial pressure 2 MPa, the hottest case).** 400 Latin-hypercube samples, the same samples reused at all
 50 (ambient, fill time) points (20,000 solves):

@@ -42,7 +42,7 @@ Errors are model minus measured mean of the thermocouples (at least 3 reporting)
 - The model always over-predicts, and by about the same amount as the authors' own model. They attribute this to the
   extra liner and composite mass in the dome sections, which a constant-thickness wall ignores; it is worst for the
   short, thick-walled 70 MPa vessel C. I have not corrected for it because the vessels' true masses are not published.
-  Treat absolute temperatures as conservative (high), especially for thick-walled tanks.
+  Treat absolute temperatures as conservative (high), especially for thick-walled tanks. This does not hold above 205 L ([large tanks](large-tanks.md)).
 - Thermocouples disagree with each other by 5-15 K (TD near the inlet reads lowest, TB far end highest), so a
   single-number "measured" temperature is itself uncertain.
 - **Inlet temperature is only measured for case A 5 min.** For the other cases it is not published, so a constant
