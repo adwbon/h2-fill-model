@@ -25,7 +25,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from h2fill import FillScenario, TankSpec, get_props, jrc, simulate, woodfield  # noqa: E402
+from h2fill import TankSpec, complete_fill, get_props, jrc, simulate, woodfield  # noqa: E402
 from h2fill import hytransfer as hy  # noqa: E402
 from h2fill.wallprops import C0, temperature_dependent  # noqa: E402
 
@@ -83,7 +83,7 @@ def job(a):
         make, sets, primary = BASE[tname]
         tank = make(primary if pset == "primary" else pick(sets, pset))
     else:  # headline geometry result: 125 L in i tanks, as scripts/run_geometry_study.py
-        tank, sc, t_end = TankSpec(0.125 / i, 2.0), FillScenario(T_amb=20 + C0, T_fuel=-40 + C0, fill_time_s=180.0), None
+        tank, sc, t_end = TankSpec(0.125 / i, 2.0), complete_fill(20 + C0, 2e6, 180.0, T_fuel=-40 + C0), None
     r = simulate(vary(tank, variant), sc, props=get_props(), h_scale=h)
     t = r.t[-1] if t_end is None else t_end
     return float(np.interp(t, r.t, r.T_gas)) - C0, float(np.interp(t, r.t, r.T_interface)) - C0, r.T_gas_max - C0

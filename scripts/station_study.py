@@ -1,14 +1,14 @@
 """What does pre-cooling cost at the station, and how much do more, smaller tanks save?
 
-Choices fixed before the first run:
+Choices fixed before the first run (later changed: every fill now ends when the tank is full, not at 70 MPa):
 * Station: one 88 MPa store at ambient temperature, throttled to the tank pressure, then one chiller that does all the cooling.
   Variants: a 95 MPa store; an ideal cascade (store always 5 MPa above the tank); an ambient cooler ahead of the chiller.
 * Chiller electricity in two ways, as a range: the published COP of -40 C stations at every fuel temperature, and that COP
   scaled with the ideal (Carnot) COP at the actual fuel temperature.
 * Compression: 56 % isentropic and 92 % motor efficiency (DOE Program Record 9013), stage ratio at most 2.2, cooling to 25 C between
   stages, from 2 or 20 MPa. Checked against published figures; misses are reported, not tuned away.
-* Tank counts as in the geometry study (125 L, 20 C, 2 to 70 MPa in 3 min). Two ways to run the station: always -40 C fuel, or the
-  warmest fuel each tank count allows (all then end at 85 C and 70 MPa, so equally full, about 86 %).
+* Tank counts as in the geometry study (125 L, 20 C, 2 to 70 MPa in 3 min, then on until full). Two ways to run the station: always -40 C fuel, or the
+  warmest fuel each tank count allows (all then end full, at 85 C).
 * Standby energy (keeping the heat exchanger cold) is reported separately.
 
 It also reruns the pre-cooling map with no cooler at all, because "no pre-cooling needed" there assumes fuel at ambient
@@ -35,7 +35,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from h2fill import FillScenario, TankSpec, get_props, simulate  # noqa: E402
+from h2fill import TankSpec, complete_fill, get_props, simulate  # noqa: E402
 from h2fill import station as st  # noqa: E402
 
 C0 = st.C0
@@ -51,7 +51,7 @@ def electricity(c, T_amb, T_fuel):
 def map_job(a):
     amb, p0, ft, Tf, status, h = a
     props, Ta = get_props(), amb + C0
-    sc = FillScenario(T_amb=Ta, T_fuel=Tf + C0, P0=p0 * 1e6, fill_time_s=ft, soc_stop=1.0)
+    sc = complete_fill(Ta, p0 * 1e6, ft, T_fuel=Tf + C0)
     key = dict(amb_C=amb, P0_MPa=p0, fill_s=ft, status=status, T_fuel_C=Tf)
     r = simulate(TankSpec(0.125, 2.0), sc, props=props, h_scale=h)
     rows = []
@@ -60,17 +60,19 @@ def map_job(a):
         # no electricity where the map needs no pre-cooling: an air cooler would do, and the COP formula is not meant for it
         rows.append(dict(**key, layout=name, **c, **(electricity(c, Ta, Tf + C0) if status == "ok" else {})))
     # no cooler: the fuel temperature follows from the store enthalpy and the (straight) pressure ramp
-    P = np.linspace(p0 * 1e6, 70e6, 40)
+    P = np.linspace(p0 * 1e6, sc.P_final, 40)
     f = st.uncooled_fuel_temperature(Ta, props)
     T = np.array([f(p) for p in P])
-    q = simulate(TankSpec(0.125, 2.0), replace(sc, T_fuel=((P - P[0]) / (P[-1] - P[0]) * ft, T)), props=props, h_scale=h)
-    return rows, dict(**key, T_inlet_start_C=T[0] - C0, T_inlet_end_C=T[-1] - C0, T_gas_max_C=q.T_gas_max - C0, ok_without_cooler=q.T_gas_max <= 85 + C0)
+    warm = replace(sc, T_fuel=((P - P[0]) / (P[-1] - P[0]) * sc.fill_time_s, T))
+    q = simulate(TankSpec(0.125, 2.0), warm, props=props, h_scale=h)
+    go_on = simulate(TankSpec(0.125, 2.0), replace(warm, T_stop=None), props=props, h_scale=h)  # how hot a complete fill would get
+    return rows, dict(**key, T_inlet_start_C=T[0] - C0, T_inlet_end_C=T[-1] - C0, T_gas_max_C=go_on.T_gas_max - C0, soc_at_stop=q.soc, ok_without_cooler=not q.stopped_at_T)
 
 
 def tank_job(a):
     n, mode, Tf, h = a
     props, Ta = get_props(), 293.15
-    r = simulate(TankSpec(0.125 / n, 2.0), FillScenario(T_amb=Ta, T_fuel=Tf + C0, fill_time_s=180.0), props=props, h_scale=h)
+    r = simulate(TankSpec(0.125 / n, 2.0), complete_fill(Ta, 2e6, 180.0, T_fuel=Tf + C0), props=props, h_scale=h)
     rows = []
     for name, kw in LAYOUTS.items():
         c = st.cooling(r, Tf + C0, Ta, props, **kw)
@@ -125,12 +127,12 @@ def main():
     for (mode, lay), d in tc.groupby(["mode", "layout"], sort=False):
         print(f"\n{mode} | {lay}\n" + d[show].round(3).to_string(index=False))
     p = mp[(mp.status == "ok")]
-    print("\nMap, 90 points needing pre-cooling:")
+    print(f"\nMap, {p.groupby('layout').size().iloc[0]} points needing pre-cooling:")
     print(p.groupby("layout", sort=False)[["heat_kWh_per_kg", "peak_kW", "elec_published_kWh_per_kg", "elec_scaled_kWh_per_kg"]].agg(["min", "mean", "max"]).round(3).T.to_string())
     z = nc[nc.status == "none_needed"]
     print(f"\nNo cooler at all: {int(z.ok_without_cooler.sum())} of {len(z)} 'none needed' points stay under 85 C; {int(nc.ok_without_cooler.sum())} of 200 overall")
     print(z[~z.ok_without_cooler].groupby("amb_C").size().to_dict(), "by ambient;", "inlet start/end range",
-          z.T_inlet_start_C.agg(["min", "max"]).round(0).tolist(), z.T_inlet_end_C.agg(["min", "max"]).round(0).tolist())
+          z.T_inlet_start_C.agg(["min", "max"]).round(0).tolist(), z.T_inlet_end_C.agg(["min", "max"]).round(0).tolist(), "| hottest", round(z.T_gas_max_C.max(), 1), "C, least full at the 85 C stop", round(z.soc_at_stop.min(), 3))
     print(sb.round(2).to_string(index=False))
     plot(tc, comp)
 

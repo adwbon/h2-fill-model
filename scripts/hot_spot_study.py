@@ -31,7 +31,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from h2fill import FillScenario, TankSpec, get_props, simulate  # noqa: E402
+from h2fill import FillScenario, TankSpec, complete_fill, get_props, simulate  # noqa: E402
 from h2fill import hytransfer as hy  # noqa: E402
 from h2fill.mixing import V_CRITICAL, V_ONSET_RANGE, inlet_speed, largest_mixed_injector  # noqa: E402
 from h2fill.precool import C0, required_fuel_temp  # noqa: E402
@@ -45,7 +45,7 @@ FIG11B = ((3, 100, 37.0), (3, 150, 21.0), (3, 170, 18.0), (10, 100, 3.0), (10, 1
 
 def scenario(amb, p0, ft, T_fuel_C=None, limit_C=85.0):
     kw = {} if T_fuel_C is None else dict(T_fuel=T_fuel_C + C0)
-    return FillScenario(T_amb=amb + C0, P0=p0 * 1e6, fill_time_s=ft, soc_stop=1.0, T_limit=limit_C + C0, **kw)
+    return complete_fill(amb + C0, p0 * 1e6, ft, T_limit=limit_C + C0, **kw)
 
 
 def injector_job(a):
@@ -156,7 +156,7 @@ def plot(im, mc):
         x = np.array(sorted(im.fill_s.unique())) / 60
         ax.fill_between(x, g["d_max_7mps_mm"].min(), g["d_max_4mps_mm"].max(), color=col, alpha=0.15, lw=0)
         ax.plot(x, g["d_max_5mps_mm"].median(), "o-", color=col, lw=2, label=f"Largest mixed injector, {p0} MPa start (band: onset at 4 to 7 m/s)")
-    ax.set(xlabel="Fill time (min)", ylabel="Injector inner diameter (mm)", ylim=(0, None))
+    ax.set(xlabel="Time to 70 MPa (min)", ylabel="Injector inner diameter (mm)", ylim=(0, None))
     ax.set_title("Which injectors keep the gas mixed", loc="left", fontweight="bold", color=INK)
     ax.legend(loc="upper right")
     ax = axes[1]
@@ -166,7 +166,7 @@ def plot(im, mc):
     ax.plot([-40, 10], [-40, 10], ":", color=INK2, lw=1.2, label="Fuel at ambient temperature")
     ax.set(xlabel="Ambient temperature (C)", ylabel="Warmest allowed fuel temperature (C)")
     ax.set_title("What a hot-spot margin costs (3 min fill from 2 MPa)", loc="left", fontweight="bold", color=INK)
-    ax.legend(loc="lower center")
+    ax.legend(loc="upper left")
     fig.savefig(ROOT / "figures" / "fig15_hot_spots.png", dpi=200)
 
 

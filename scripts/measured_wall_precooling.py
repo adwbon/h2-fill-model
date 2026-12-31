@@ -22,7 +22,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from h2fill import FillScenario, TankSpec, get_props  # noqa: E402
+from h2fill import TankSpec, complete_fill, get_props  # noqa: E402
 from h2fill.hytransfer import measured_layers  # noqa: E402
 from h2fill.precool import C0, required_fuel_temp  # noqa: E402
 from h2fill.tank import Layer  # noqa: E402
@@ -44,7 +44,7 @@ def tank(name):
 
 def job(a):
     name, amb, ft, h = a
-    r = required_fuel_temp(tank(name), FillScenario(T_amb=amb + C0, fill_time_s=ft), get_props(), h_scale=h)
+    r = required_fuel_temp(tank(name), complete_fill(amb + C0, 2e6, ft), get_props(), h_scale=h)
     return r["T_fuel_max_C"], r["status"], r["T_gas_max_C"]
 
 

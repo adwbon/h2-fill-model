@@ -1,7 +1,7 @@
 case,variant,value
-"geometry study, 1 tank(s), peak gas C",constant,60.872660415882024
-"geometry study, 1 tank(s), peak gas C",all vary (primary),60.88436007607169
-"geometry study, 8 tank(s), peak gas C",constant,52.84677194135037
-"geometry study, 8 tank(s), peak gas C",all vary (primary),52.874954416668686
-"Type III calibration case A_5min, peak error K",constant,3.946869517424659
-"Type III calibration case A_5min, peak error K",all vary (primary),3.719232638632093
+"geometry study, 1 tank(s), peak gas C",constant,63.46461606525355
+"geometry study, 1 tank(s), peak gas C",all vary (primary),63.46741479498195
+"geometry study, 8 tank(s), peak gas C",constant,54.62842140220414
+"geometry study, 8 tank(s), peak gas C",all vary (primary),54.65200745607552
+"Type III calibration case A_5min, peak error K",constant,3.9468695782350665
+"Type III calibration case A_5min, peak error K",all vary (primary),3.7196181959868113

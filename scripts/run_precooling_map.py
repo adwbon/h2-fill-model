@@ -1,7 +1,7 @@
-"""Phase 2: how much pre-cooling a 70 MPa fill needs, across ambient temperature, initial pressure and fill time,
+"""Phase 2: how much pre-cooling a complete 70 MPa fill needs, across ambient temperature, initial pressure and fill time,
 with a Monte Carlo over the uncertain model inputs.
 
-Output quantity: the warmest constant fuel temperature that keeps peak gas temperature <= 85 C
+Output quantity: the warmest constant fuel temperature that fills the tank completely with peak gas temperature <= 85 C
 (``h2fill.precool.required_fuel_temp``). Colder = more pre-cooling needed.
 
 1. Deterministic map: every (ambient, initial pressure, fill time) grid point, calibrated h_scale, nominal wall.
@@ -10,7 +10,7 @@ Output quantity: the warmest constant fuel temperature that keeps peak gas tempe
    four wall properties uniform over the span of cited sources (h2fill.tank.TYPE_IV_SOURCES); Latin hypercube,
    the same samples at every grid point.
 
-Every fill stops at 70 MPa or at 100 % state of charge, whichever comes first.
+Fill time is the time to reach 70 MPa. Pressure then keeps rising until the tank is 100 % full (h2fill.tank.complete_fill).
 
 Tank: single 125 L Type IV, L/D 2 (the baseline of the geometry study). Initial gas and wall at ambient.
 Run scripts/validate_woodfield.py first.
@@ -39,7 +39,7 @@ from scipy.stats import spearmanr
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from h2fill import FillScenario, TankSpec, get_props  # noqa: E402
+from h2fill import TankSpec, complete_fill, get_props  # noqa: E402
 from h2fill.precool import (  # noqa: E402
     C0, J2601_T40_C, LO_FUEL_C, WALL_FACTORS, WALL_RANGES, nominal_wall, required_fuel_temp, sample_inputs,
     tank_with_properties,
@@ -73,7 +73,7 @@ def _solve(task):
     """task: (key, amb_C, p0_MPa, fill_s, inputs dict). Runs in a worker process."""
     key, amb, p0, ft, x, guess = task
     tank = tank_with_properties(TankSpec(VOLUME_M3, LAM), **{k: x[k] for k in WALL_FACTORS})
-    sc = FillScenario(T_amb=amb + C0, P0=p0 * 1e6, fill_time_s=ft, soc_stop=1.0)
+    sc = complete_fill(amb + C0, p0 * 1e6, ft)
     out = required_fuel_temp(tank, sc, _PROPS, h_scale=x["h_scale"], guess_C=guess)
     return key, dict(amb_C=amb, P0_MPa=p0, fill_s=ft, **x, **out)
 
@@ -148,7 +148,7 @@ def heat_panel(ax, table: pd.DataFrame, value_col: str, amb, fills, title, statu
     ax.grid(False)
     for s in ax.spines.values():
         s.set_visible(False)
-    ax.set_xlabel("Fill time (min)")
+    ax.set_xlabel("Time to 70 MPa (min)")
     ax.set_ylabel("Ambient temperature (C)")
     ax.set_title(title)
 
@@ -163,7 +163,7 @@ def add_colorbar(fig, axes):
 def note(values, statuses):
     """Footnote describing only the cell types that actually appear."""
     v = np.asarray(values, float)
-    parts = ["Cell value: warmest fuel temperature (C) that keeps peak gas <= 85 C. Darker = more pre-cooling."]
+    parts = ["Cell value: warmest fuel temperature (C) that fills the tank completely with peak gas <= 85 C. Darker = more pre-cooling."]
     if np.any(v[np.isfinite(v)] < J2601_T40_C):
         parts.append("Outlined: colder than -40 C (beyond J2601's coldest fuel category).")
     if "none_needed" in set(statuses):
@@ -185,7 +185,7 @@ def plot_map(det, amb, p0s, fills, h_scale, path):
     for ax in list(axes.flat)[n:]:
         ax.set_visible(False)
     add_colorbar(fig, axes)
-    fig.suptitle(f"Pre-cooling needed for a 70 MPa fill, 125 L Type IV tank (h_scale = {h_scale:.1f})",
+    fig.suptitle(f"Pre-cooling needed to fill a 125 L Type IV tank completely (h_scale = {h_scale:.1f})",
                  x=0.01, ha="left", fontweight="bold")
     fig.text(0.01, -0.01, note(det.T_fuel_max_C, det.status), fontsize=8, color=INK2, wrap=True)
     fig.savefig(path, dpi=200, bbox_inches="tight")
@@ -262,7 +262,7 @@ def main() -> None:
     det.to_csv(ROOT / "results" / f"precooling_map{tag}.csv", index=False)
     pd.set_option("display.width", 200)
     print(det.pivot_table(index=["P0_MPa", "amb_C"], columns="fill_s", values="T_fuel_max_C").round(1).to_string())
-    print("status counts:", det.status.value_counts().to_dict(), "| stopped at 100 % SOC:", int(det.stopped_at_soc.sum()))
+    print("status counts:", det.status.value_counts().to_dict(), "| filled completely:", int(det.stopped_at_soc.sum()))
     plot_map(det, amb, p0s, fills, h_scale, ROOT / "figures" / f"fig5_precooling_map{tag}.png")
 
     if args.skip_mc:

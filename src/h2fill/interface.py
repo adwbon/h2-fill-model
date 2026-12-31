@@ -22,11 +22,12 @@ import pandas as pd
 from .mixing import V_CRITICAL, inlet_speed, largest_mixed_injector
 from .precool import LO_FUEL_C, required_fuel_temp
 from .props import get_props
-from .tank import AL_LINER_WOODFIELD, FRP_WOODFIELD, P_NWP, T_REF_SOC, TYPE_IV_SOURCES, FillScenario, Layer, TankSpec, simulate
+from .tank import AL_LINER_WOODFIELD, FRP_WOODFIELD, P_NWP, P_MAX, T_GAS_LIMIT, T_REF_SOC, TYPE_IV_SOURCES, FillScenario, Layer, TankSpec, complete_fill, simulate
 
 ROOT = Path(__file__).resolve().parents[2]
 C0 = 273.15
-T_LIMIT_C = 85.0
+T_LIMIT_C = round(T_GAS_LIMIT - C0, 6)
+P_NOMINAL_MPA, P_MAX_MPA = P_NWP / 1e6, P_MAX / 1e6  # 70 and 87.5 MPa
 TOO_COLD_C = 3.0  # the most the model has under-predicted a measured gas temperature (36 L tank)
 
 
@@ -79,13 +80,20 @@ class Inputs:
     start_C: Optional[float] = None  # gas and wall before the fill; None: same as ambient
     fuel_C: float = -40.0
     start_MPa: float = 2.0
-    final_MPa: float = 70.0
-    fill_time_s: float = 180.0
+    fill_time_s: float = 180.0  # from the starting pressure to 70 MPa, or to final_MPa if stop_when_full is off
+    # On: pressure keeps rising at the same rate until the tank is 100 % full, the gas reaches 85 C or the pressure reaches
+    # 87.5 MPa, whichever comes first. Off: the fill ends at final_MPa, whatever the temperature and state of charge.
     stop_when_full: bool = True
+    final_MPa: float = 70.0  # only used when stop_when_full is off
 
     @property
     def initial_C(self) -> float:
         return self.ambient_C if self.start_C is None else self.start_C
+
+    @property
+    def ramp_MPa_per_min(self) -> float:
+        end = P_NOMINAL_MPA if self.stop_when_full else self.final_MPa
+        return 60.0 * (end - self.start_MPa) / self.fill_time_s
 
     def layers(self) -> tuple:
         if self.wall == CUSTOM:
@@ -99,10 +107,11 @@ class Inputs:
                         comp_t_fixed=None if self.composite_mm is None else self.composite_mm / 1000.0, liner=liner, comp=comp)
 
     def scenario(self) -> FillScenario:
-        return FillScenario(
-            T_amb=self.ambient_C + C0, T_fuel=self.fuel_C + C0, P0=self.start_MPa * 1e6, P_final=self.final_MPa * 1e6,
-            fill_time_s=self.fill_time_s, T_limit=T_LIMIT_C + C0, T_init=None if self.start_C is None else self.start_C + C0,
-            soc_stop=1.0 if self.stop_when_full else None)
+        given = dict(T_amb=self.ambient_C + C0, T_fuel=self.fuel_C + C0, P0=self.start_MPa * 1e6,
+                     T_init=None if self.start_C is None else self.start_C + C0)
+        if self.stop_when_full:
+            return complete_fill(time_to_nwp_s=self.fill_time_s, **given)
+        return FillScenario(P_final=self.final_MPa * 1e6, fill_time_s=self.fill_time_s, **given)
 
 
 @dataclass
@@ -159,7 +168,9 @@ def problems(i: Inputs, props=None) -> list:
         out.append("Composite thickness must be above zero.")
     if i.length_over_diameter < 0:
         out.append("Length over diameter cannot be negative.")
-    if i.final_MPa <= i.start_MPa:
+    if i.stop_when_full and i.start_MPa >= P_NOMINAL_MPA:
+        out.append(f"Starting pressure must be below {P_NOMINAL_MPA:.0f} MPa.")
+    if not i.stop_when_full and i.final_MPa <= i.start_MPa:
         out.append("Final pressure must be higher than the starting pressure.")
     if i.initial_C >= T_LIMIT_C:
         out.append(f"The tank already starts at or above {T_LIMIT_C:.0f} °C.")
@@ -170,13 +181,13 @@ def problems(i: Inputs, props=None) -> list:
     return out
 
 
-def outside_tests(i: Inputs) -> list:
-    """Inputs beyond anything the model was compared with."""
+def outside_tests(i: Inputs, end_MPa: float) -> list:
+    """Inputs, and the pressure the fill ended at, beyond anything the model was compared with."""
     checks = (("Tank size", i.total_volume_L / i.n_tanks, "L each", "tank_L"), ("Fill time", i.fill_time_s, "s", "fill_s"),
               ("Fuel temperature", i.fuel_C, "°C", "fuel_C"), ("Starting temperature", i.initial_C, "°C", "start_C"),
-              ("Final pressure", i.final_MPa, "MPa", "final_MPa"))
+              ("Final pressure", end_MPa, "MPa", "final_MPa"))
     return [f"{name} {round(v, 1):g} {unit} (tested: {TESTED[key][0]:g} to {TESTED[key][1]:g})" for name, v, unit, key in checks
-            if not TESTED[key][0] <= v <= TESTED[key][1]]
+            if v > TESTED[key][1] or (v < TESTED[key][0] and not (key == "final_MPa" and i.stop_when_full))]
 
 
 def calibration() -> tuple:
@@ -203,18 +214,20 @@ def run(i: Inputs, props=None, time_limit_s: float = TIME_LIMIT_S) -> Run:
         raise ValueError(" ".join(bad))
     tank, sc, n = i.tank(), i.scenario(), i.n_tanks
     h, h_lo, h_hi = calibration()
-    r = simulate(tank, sc, props=props, h_scale=h)
-    band = [simulate(tank, sc, props=props, h_scale=x).T_gas_max - C0 for x in (h_lo, h_hi)]
+    r, *band = (simulate(tank, sc, props=props, h_scale=x) for x in (h, h_lo, h_hi))
+    peaks, socs = [x.T_gas_max - C0 for x in (r, *band)], [100.0 * x.soc for x in (r, *band)]
+    ended_by = "temperature" if r.stopped_at_T else "full" if r.stopped_at_soc else "pressure"
+    # With stop_when_full, this is the warmest fuel that still fills the tank before the gas reaches the limit.
     need = required_fuel_temp(tank, sc, props, h)
     _, speed = inlet_speed(r, sc.T_fuel, i.injector_mm / 1000.0, props)
     m_full = tank.volume_m3 * props.rho_PT(P_NWP, T_REF_SOC)
 
     peak = r.T_gas_max - C0
     results = dict(
-        peak_gas_C=peak, peak_gas_low_C=min(band + [peak]), peak_gas_high_C=max(band + [peak]), time_of_peak_s=r.t_at_max,
-        within_limit=bool(peak <= T_LIMIT_C), limit_C=T_LIMIT_C, final_gas_C=r.T_gas_final - C0,
+        peak_gas_C=peak, peak_gas_low_C=min(peaks), peak_gas_high_C=max(peaks), time_of_peak_s=r.t_at_max,
+        ended_by=ended_by, within_limit=bool(peak <= T_LIMIT_C + 1e-6), limit_C=T_LIMIT_C, final_gas_C=r.T_gas_final - C0,
         peak_inner_wall_C=float(r.T_wall_in.max()) - C0,
-        state_of_charge_pct=100.0 * r.soc, stopped_when_full=r.stopped_at_soc, fill_duration_s=r.t_fill_end,
+        state_of_charge_pct=socs[0], state_of_charge_low_pct=min(socs), state_of_charge_high_pct=max(socs), fill_duration_s=r.t_fill_end,
         end_pressure_MPa=float(r.P[-1]) / 1e6,
         hydrogen_added_kg=float(r.m[-1] - r.m[0]) * n, hydrogen_final_kg=float(r.m[-1]) * n, peak_flow_g_per_s=r.mdot_peak * n * 1e3,
         warmest_fuel_C=float(need["T_fuel_max_C"]),
@@ -230,7 +243,7 @@ def run(i: Inputs, props=None, time_limit_s: float = TIME_LIMIT_S) -> Run:
         "outer_surface_C": r.T_outer - C0, "pressure_MPa": r.P / 1e6, "flow_total_g_per_s": r.mdot * n * 1e3,
         "hydrogen_total_kg": r.m * n, "state_of_charge_pct": 100.0 * r.m / m_full, "heat_to_wall_total_kW": r.Q_wall * n / 1e3})
     model = dict(code_version=_version(), properties=r.backend, wall_source=i.layers()[2], h_scale=h, h_scale_range=[h_lo, h_hi])
-    return Run(i, results, series, outside_tests(i), model)
+    return Run(i, results, series, outside_tests(i, results["end_pressure_MPa"]), model)
 
 
 def _figure(run: Run) -> bytes:
@@ -255,8 +268,8 @@ def _figure(run: Run) -> bytes:
         a.spines[["top", "right"]].set_visible(False)
         a.spines[["left", "bottom"]].set_color("#c2c2c2")
         a.tick_params(colors=ink2)
-    fig.suptitle(f"{i.n_tanks} × {round(i.total_volume_L / i.n_tanks, 1):g} L, {i.fill_time_s:.0f} s fill, {i.fuel_C:.0f} °C fuel, {i.ambient_C:.0f} °C "
-                 f"ambient\npeak gas {run.results['peak_gas_C']:.1f} °C (model result for a generic tank)", fontsize=11, color=ink)
+    fig.suptitle(f"{i.n_tanks} × {round(i.total_volume_L / i.n_tanks, 1):g} L, {run.results['fill_duration_s']:.0f} s fill, {i.fuel_C:.0f} °C fuel, {i.ambient_C:.0f} °C "
+                 f"ambient\npeak gas {run.results['peak_gas_C']:.1f} °C, {run.results['state_of_charge_pct']:.0f} % full (model result for a generic tank)", fontsize=11, color=ink)
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=160)
     return buf.getvalue()

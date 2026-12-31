@@ -11,24 +11,29 @@ This project asks two questions:
 
 ## Main results
 
-**More, smaller tanks run cooler.** For 125 L of storage filled in 3 minutes with -40 °C fuel, going from one tank to eight lowers the
-peak gas temperature from 60.9 to 52.8 °C. Seen the other way, the fuel can be 19.5 °C warmer and still meet the limit. What matters is
+Every fill below ends when the tank is completely full, unless the gas reaches 85 °C first. Fill times are times to 70 MPa. [Details](docs/model.md#when-a-fill-ends)
+
+**More, smaller tanks run cooler.** For 125 L of storage, a 3-minute fill and -40 °C fuel, going from one tank to eight lowers the
+peak gas temperature from 63.5 to 54.6 °C. Seen the other way, the fuel can be 18.8 °C warmer and still meet the limit (+1.1 instead of -17.7 °C). What matters is
 the wall area per litre; tank count and tank shape fall on the same line.
 
 ![Peak gas temperature falls, and the allowed fuel temperature rises, as surface area per volume increases](figures/fig2_surface_to_volume_effect.png)
 
 **There is a catch.** Tanks filled together share the flow, so gas enters each one more slowly and mixes less. By a published mixing rule,
-eight tanks need injectors of 3.4 mm or less in a 3-minute fill, against 9.5 mm for one tank. Wider ones risk hot spots at the top
+eight tanks need injectors of 3.1 mm or less in a 3-minute fill, against 8.6 mm for one tank. Wider ones risk hot spots at the top
 of the tank, which this model does not calculate. [Details](docs/hot-spots.md)
 
-**Pre-cooling is needed at 90 of 200 operating points** for a single 125 L tank. The hardest case, a 2-minute fill at 50 °C ambient, needs fuel at
--25.7 °C. At -10 °C ambient and below, fuel at ambient temperature is cold enough, although some of those fills need an air cooler,
+**Pre-cooling is needed at 98 of 200 operating points** for a single 125 L tank. The hardest case, a 2-minute fill at 50 °C ambient, needs fuel at
+-29.5 °C. At -20 °C ambient and below, fuel at ambient temperature is cold enough, although some of those fills need an air cooler,
 because hydrogen warms up as it leaves high-pressure storage. Uncertain inputs move these fuel temperatures by a few degrees, and the tank
 wall matters more than the gas-side heat transfer. [Map and Monte Carlo](docs/precooling.md)
 
-**At the station, more tanks save little electricity.** Going from one tank to eight removes about a third less heat per fill, but saves only
-0.07-0.08 kWh of electricity per kg of hydrogen: about 2 % of the energy per fill if the hydrogen is compressed from 2 MPa, 5 % from 20 MPa. A
+**At the station, more tanks save little electricity.** Going from one tank to eight removes 30 % less heat per fill, but saves only
+0.07-0.09 kWh of electricity per kg of hydrogen: 2-3 % of the energy per fill if the hydrogen is compressed from 2 MPa, 4-6 % from 20 MPa. A
 station that always chills to -40 °C saves nothing. [Station energy](docs/station.md)
+
+**These results replace earlier ones that ended each fill at 70 MPa,** with the tanks often only 86-92 % full. Filling completely needs colder fuel: -17.7 °C
+instead of -13.2 °C for one tank, and 4-13 °C colder across the pre-cooling map. The benefit of more tanks is about the same.
 
 *These are model results for a generic tank, not a fuelling recommendation. Real standards must also cover hot-soaked vehicles, station
 warm-up and worst-case tanks.*
@@ -50,7 +55,7 @@ One parameter was calibrated, on one fill. Everything else is a prediction, with
 - **On the 36 L tank the error is largely explained** by better wall data and by the metal end fittings (bosses), which the basic model
   leaves out. On the 29 L and 40 L tanks it is not. [What was tested and ruled out](docs/over-prediction-causes.md)
 - **Trust comparisons more than absolute temperatures.** The effect of tank count was there before calibration too, at nearly the same
-  size (7.5 against 8.0 °C).
+  size (8.3 against 8.8 °C).
 
 ### Known limitations
 
@@ -59,12 +64,12 @@ One parameter was calibrated, on one fill. Everything else is a prediction, with
   shares it.
 - **The calibrated multiplier (`h_scale`) partly absorbs that error.** It is also only known to within a factor of about two either way.
 - **It was calibrated on aluminium-lined tanks** and is applied to plastic-lined ones. There it changes the result by only about 1 °C.
-- **Some results go beyond the tests.** The smallest tank tested was 29 L, but with eight tanks each holds 15.6 L. The fastest fill took about
-  3 minutes and the coldest tank started at -13.5 °C, so 88 of the 200 map points are outside that: the 2-minute fills, and ambients of -20 °C and
-  below.
+- **Some results go beyond the tests.** The smallest tank tested was 29 L, but with eight tanks each holds 15.6 L. On the pre-cooling map, 180 of the
+  200 points go beyond the tests in some way: 88 are 2-minute fills or start at -20 °C or below (tested: about 3 minutes, and -13.5 °C), and 119
+  end above 84 MPa, the highest pressure tested. Those 119 include every fill that needs pre-cooling; they end at 87.3 MPa.
 - **The gas has one temperature.** Hot spots are checked with a mixing rule, not calculated.
 - **The main results use one generic plastic-lined tank** without bosses, a straight pressure ramp and constant fuel temperature. The one
-  measured wall would need fuel 0.7-3.9 °C colder; bosses would act the other way.
+  measured wall would need fuel 0.6-3.6 °C colder; bosses would act the other way.
 
 ## How it works
 
@@ -93,10 +98,10 @@ A single fill in Python:
 
 ```python
 import sys; sys.path.insert(0, "src")
-from h2fill import FillScenario, TankSpec, get_props, simulate
+from h2fill import TankSpec, complete_fill, get_props, simulate
 
 tank = TankSpec(volume_m3=0.125)
-fill = FillScenario(T_amb=293.15, T_fuel=233.15, P0=2e6, fill_time_s=180)
+fill = complete_fill(T_amb=293.15, T_fuel=233.15, P0=2e6, time_to_nwp_s=180)  # 3 min to 70 MPa, then on until full
 result = simulate(tank, fill, props=get_props(), h_scale=5.2)
 print(f"peak {result.T_gas_max - 273.15:.1f} C, {100 * result.soc:.0f} % full")
 ```

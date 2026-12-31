@@ -9,7 +9,7 @@ import altair as alt
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from h2fill.interface import CAVEATS, COLOURS, CUSTOM, T_LIMIT_C, TEMPERATURES, TOO_COLD_C, WALLS, Inputs, problems, run  # noqa: E402
+from h2fill.interface import CAVEATS, COLOURS, CUSTOM, P_MAX_MPA, T_LIMIT_C, TEMPERATURES, TOO_COLD_C, WALLS, Inputs, problems, run  # noqa: E402
 
 st.set_page_config(page_title="Hydrogen tank fill", layout="wide")
 D = Inputs()
@@ -39,16 +39,18 @@ def read_inputs() -> Inputs:
 
     st.header("Fill")
     fuel = number("Fuel temperature (°C)", -70, 60, D.fuel_C, 5, "At the tank inlet, constant during the fill.")
-    seconds = number("Fill time (s)", 60, 3600, D.fill_time_s, 30, "Time to go from the starting to the final pressure.")
+    seconds = number("Fill time (s)", 60, 3600, D.fill_time_s, 30, "Time to go from the starting pressure to 70 MPa, or to the final pressure if you set "
+                     "one. This sets how fast the pressure rises.")
     p0 = number("Starting pressure (MPa)", 1, 80, D.start_MPa, 1)
-    p1 = number("Final pressure (MPa)", 10, 87.5, D.final_MPa, 5)
-    stop = st.checkbox("Stop when full", D.stop_when_full, help="Ends the fill at 100 % state of charge, the gas density at 70 MPa and 15 °C.")
+    stop = st.checkbox("Stop when full", D.stop_when_full, help=f"The pressure keeps rising until the tank is 100 % full (the gas density at 70 MPa and 15 °C), the gas "
+                       f"reaches {T_LIMIT_C:.0f} °C, or the pressure reaches {P_MAX_MPA:g} MPa, whichever comes first. Turn it off to set the final pressure yourself.")
+    p1 = D.final_MPa if stop else number("Final pressure (MPa)", 10, 87.5, D.final_MPa, 5, "The fill ends here, even if the gas is over 85 °C or the tank is not full.")
 
     st.header("Surroundings")
     ambient = number("Ambient temperature (°C)", -40, 60, D.ambient_C, 5)
     same = st.checkbox("Tank starts at ambient temperature", True)
     start_C = None if same else number("Starting tank temperature (°C)", -40, 80, 35, 5, "For example, a car parked in the sun.")
-    return Inputs(volume, n, lam, liner_mm, composite_mm, wall, liner, composite, injector, ambient, start_C, fuel, p0, p1, seconds, stop)
+    return Inputs(volume, n, lam, liner_mm, composite_mm, wall, liner, composite, injector, ambient, start_C, fuel, p0, seconds, stop, p1)
 
 
 def custom_layer(name, start):
@@ -87,38 +89,45 @@ def line_chart(series, columns, unit, height, limit=None, zero=False):
 def verdict(r):
     v = r.results
     peak, gap = v["peak_gas_C"], abs(T_LIMIT_C - v["peak_gas_C"])
-    if v["within_limit"] and gap < TOO_COLD_C:
-        st.warning(f"**Close to the limit.** The gas peaks at {peak:.1f} °C, {gap:.1f} °C under {T_LIMIT_C:.0f} °C. The model has been up to "
-                   f"{TOO_COLD_C:.0f} °C too cold in tests, so this fill could go over.")
-    elif v["within_limit"]:
-        st.success(f"**Below the {T_LIMIT_C:.0f} °C limit.** The gas peaks at {peak:.1f} °C, {gap:.1f} °C under it.")
-    else:
+    where = f"after {v['fill_duration_s']:.0f} s, at {v['end_pressure_MPa']:.1f} MPa"
+    if v["ended_by"] == "temperature":
+        st.error(f"**Stopped at {T_LIMIT_C:.0f} °C, before the tank was full.** The fill ended {where}, with the tank {v['state_of_charge_pct']:.0f} % full. "
+                 "Colder fuel, a longer fill or more tanks would let it fill further.")
+    elif not v["within_limit"]:
         st.error(f"**Too hot.** The gas peaks at {peak:.1f} °C, {gap:.1f} °C over the {T_LIMIT_C:.0f} °C limit. Colder fuel, a longer fill or more tanks would lower it.")
+    else:
+        end = {"full": f"**The tank is full** {where}.", "pressure": f"**Reached {v['end_pressure_MPa']:.1f} MPa** after {v['fill_duration_s']:.0f} s, "
+               f"with the tank {v['state_of_charge_pct']:.0f} % full."}[v["ended_by"]]
+        if gap < TOO_COLD_C:
+            st.warning(f"{end} The gas peaks at {peak:.1f} °C, close to the {T_LIMIT_C:.0f} °C limit. The model has been up to {TOO_COLD_C:.0f} °C too cold in "
+                       "tests, so a real fill could reach the limit first.")
+        else:
+            st.success(f"{end} The gas peaks at {peak:.1f} °C, {gap:.1f} °C under the {T_LIMIT_C:.0f} °C limit.")
     if not v["well_mixed"]:
         st.warning(f"**Hot spots are possible.** Gas enters at only {v['slowest_inlet_speed_m_per_s']:.1f} m/s at its slowest, and about "
                    f"{v['required_inlet_speed_m_per_s']:.0f} m/s is needed to keep it mixed. Parts of the tank could be hotter than shown. "
                    f"The largest suitable injector is {v['largest_mixed_injector_mm']:.1f} mm.")
     if v["state_of_charge_pct"] > 100.05:
-        st.warning(f"**Overfilled.** The tank ends at {v['state_of_charge_pct']:.0f} % state of charge. Turn on “Stop when full” to end at 100 %.")
-    if v["stopped_when_full"]:
-        st.info(f"The tank was full after {v['fill_duration_s']:.0f} s, at {v['end_pressure_MPa']:.1f} MPa, so the fill stopped there.")
+        st.warning(f"**Overfilled.** The tank ends at {v['state_of_charge_pct']:.0f} % state of charge. Turn on “Stop when full” to prevent this.")
     if r.outside_tests:
         st.info("**Beyond what the model was tested on:** " + "; ".join(r.outside_tests) + ".")
     if "CoolProp" not in r.model["properties"]:
         st.warning("CoolProp is not installed, so approximate hydrogen properties were used. Results will differ slightly from the published ones.")
 
 
-def headline(v):
+def headline(v, full):
     a, b, c, d = st.columns(4)
     a.metric("Peak gas", f"{v['peak_gas_C']:.1f} °C", help="Highest temperature of the gas, treated as well mixed.")
-    a.caption(f"{v['peak_gas_low_C']:.1f} to {v['peak_gas_high_C']:.1f} °C from the calibration alone")
+    a.caption("the fill stopped here" if v["ended_by"] == "temperature" else
+              f"{v['peak_gas_low_C']:.1f} to {v['peak_gas_high_C']:.1f} °C from the calibration alone")
     status = v["warmest_fuel_status"]
     b.metric("Warmest fuel", {"none_needed": "Ambient", "infeasible": "None"}.get(status, f"{v['warmest_fuel_C'] or 0:.1f} °C"),
-             help=f"The warmest fuel that keeps the gas at or below {T_LIMIT_C:.0f} °C, with everything else unchanged.")
+             help=f"The warmest fuel that lets the fill finish without the gas going over {T_LIMIT_C:.0f} °C, with everything else unchanged.")
     b.caption({"none_needed": "Fuel at ambient temperature is cold enough. Hydrogen warms as it leaves high-pressure storage, so an air cooler may still be needed.",
-               "infeasible": f"Even {v['coldest_fuel_searched_C']:.0f} °C fuel is too warm. Fill more slowly."}.get(status, f"keeps the gas at {T_LIMIT_C:.0f} °C"))
+               "infeasible": f"Even {v['coldest_fuel_searched_C']:.0f} °C fuel is too warm. Fill more slowly."}.get(status, "fills the tank without passing 85 °C" if full else "keeps the gas at 85 °C"))
     c.metric("State of charge", f"{v['state_of_charge_pct']:.0f} %", help="Gas density compared with 70 MPa at 15 °C.")
-    c.caption(f"at {v['end_pressure_MPa']:.1f} MPa")
+    c.caption(f"{v['state_of_charge_low_pct']:.0f} to {v['state_of_charge_high_pct']:.0f} % from the calibration alone" if v["ended_by"] == "temperature"
+              else f"at {v['end_pressure_MPa']:.1f} MPa")
     d.metric("Hydrogen added", f"{v['hydrogen_added_kg']:.2f} kg")
     d.caption(f"peak flow {v['peak_flow_g_per_s']:.0f} g/s in total")
 
@@ -139,6 +148,7 @@ def details(r):
                   "Straight length": f"{v['straight_length_mm']:.0f} mm", "Composite thickness": f"{v['composite_mm']:.1f} mm",
                   "Wall area per volume": f"{v['wall_area_per_volume_per_m']:.1f} m²/m³", "Hottest inner wall": f"{v['peak_inner_wall_C']:.1f} °C",
                   "Slowest inlet speed": f"{v['slowest_inlet_speed_m_per_s']:.1f} m/s", "Largest suitable injector": f"{v['largest_mixed_injector_mm']:.1f} mm",
+                  "Pressure rise": f"{r.inputs.ramp_MPa_per_min:.1f} MPa/min", "Fill duration": f"{v['fill_duration_s']:.0f} s",
                   "Wall properties from": r.model["wall_source"]})
     with st.expander("Data table"):
         st.dataframe(r.series, hide_index=True, width="stretch")
@@ -179,7 +189,7 @@ elif st.session_state.run.inputs != inputs:
         st.rerun()
 
 result = st.session_state.run
-headline(result.results)
+headline(result.results, result.inputs.stop_when_full)
 verdict(result)
 line_chart(result.series, TEMPERATURES, "Temperature (°C)", 340, limit=T_LIMIT_C)
 left, right = st.columns(2)

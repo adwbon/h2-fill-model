@@ -32,6 +32,8 @@ from .props import get_props
 G = 9.81
 T_REF_SOC = 288.15  # K, 15 C
 P_NWP = 70e6  # Pa
+P_MAX = 1.25 * P_NWP  # Pa, 87.5 MPa: the highest pressure allowed in a 70 MPa tank
+T_GAS_LIMIT = 358.15  # K, 85 C
 
 
 # --------------------------------------------------------------------------- inputs
@@ -153,13 +155,27 @@ class FillScenario:
     P_final: float = P_NWP
     fill_time_s: float = 180.0  # linear pressure ramp (ignored when p_schedule is given)
     h_ext: float = 8.0  # W/m2/K outer surface to ambient
-    T_limit: float = 358.15  # K (85 C)
+    T_limit: float = T_GAS_LIMIT  # K (85 C)
     p_schedule: Optional[tuple] = None  # (t_array_s, P_array_Pa): measured pressure history
     t_after: float = 0.0  # s of hold (no flow) simulated after the fill ends
     T_init: Optional[float] = None  # K; initial gas and wall temperature if different from T_amb
     # Stop the fill early once the state of charge (gas density over that at 70 MPa and 15 C) reaches this value, e.g. 1.0.
-    # None (the default, used by every validation and by the geometry study) always fills to the final pressure.
+    # None (the default, used by every validation) always fills to the final pressure. The studies use ``complete_fill``.
     soc_stop: Optional[float] = None
+    # Stop the fill early once the gas reaches this temperature (K). None (the default, used by every validation) lets it go on.
+    T_stop: Optional[float] = None
+
+
+def complete_fill(T_amb: float, P0: float, time_to_nwp_s: float, T_limit: float = T_GAS_LIMIT, **kw) -> FillScenario:
+    """A fill that ends when the tank is full, as used by all the studies.
+
+    Pressure rises in a straight line, reaching 70 MPa after ``time_to_nwp_s``, and keeps rising at that rate until the first of:
+    100 % state of charge, gas at ``T_limit`` (85 C), or 87.5 MPa. The last is a backstop: a full tank at 85 C is at 87.3 MPa.
+    """
+    if not P0 < P_NWP:
+        raise ValueError("the starting pressure must be below 70 MPa")
+    return FillScenario(T_amb=T_amb, P0=P0, P_final=P_MAX, fill_time_s=time_to_nwp_s * (P_MAX - P0) / (P_NWP - P0), T_limit=T_limit,
+                        T_stop=T_limit, soc_stop=1.0, **kw)
 
 
 @dataclass
@@ -180,6 +196,7 @@ class FillResult:
     backend: str
     t_fill_end: float = 0.0
     stopped_at_soc: bool = False  # the fill ended at sc.soc_stop, before the final pressure
+    stopped_at_T: bool = False  # the fill ended at sc.T_stop, before the final pressure
     T_interface: Optional[np.ndarray] = None  # liner/composite interface
     T_outer: Optional[np.ndarray] = None  # outer surface
     Q_wall: Optional[np.ndarray] = None  # W, heat flow from the gas into the wall(s)
@@ -423,7 +440,7 @@ def simulate(
     n1 = n_out if sc.t_after <= 0 else max(int(n_out * (t_end - t_start) / (t_end - t_start + sc.t_after)), 50)
     t1 = np.linspace(t_start, t_end, n1)
     m_ref = props.rho_PT(P_NWP, T_REF_SOC) * V  # mass at 100 % state of charge
-    full_event = None
+    events = []
     if sc.soc_stop is not None:
         if y0[1] >= sc.soc_stop * m_ref:
             raise ValueError("the tank already starts at or above soc_stop")
@@ -431,16 +448,28 @@ def simulate(
         def full_event(t, y):
             return y[1] - sc.soc_stop * m_ref
 
-        full_event.terminal, full_event.direction = True, 1.0
-    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=t1, rtol=rtol, atol=1e-8, events=full_event)
+        events.append(full_event)
+    if sc.T_stop is not None:
+        if T0 >= sc.T_stop:
+            raise ValueError("the tank already starts at or above T_stop")
+
+        def hot_event(t, y):
+            return y[0] - sc.T_stop
+
+        events.append(hot_event)
+    for e in events:
+        e.terminal, e.direction = True, 1.0
+    sol1 = solve_ivp(make_rhs(True), (t_start, t_end), y0, method="BDF", t_eval=t1, rtol=rtol, atol=1e-8, events=events or None)
     if not sol1.success:
         raise RuntimeError(f"integration failed: {sol1.message}")
     T_all, Y_all = sol1.t, sol1.y
     stopped = sol1.status == 1
+    stopped_by = None
     if stopped:  # end the record exactly where the fill stopped
-        t_end = float(sol1.t_events[0][-1])
+        k = next(j for j, te in enumerate(sol1.t_events) if len(te))
+        stopped_by, t_end = events[k].__name__, float(sol1.t_events[k][-1])
         keep = T_all < t_end
-        T_all, Y_all = np.append(T_all[keep], t_end), np.column_stack([Y_all[:, keep], sol1.y_events[0][-1]])
+        T_all, Y_all = np.append(T_all[keep], t_end), np.column_stack([Y_all[:, keep], sol1.y_events[k][-1]])
     fill_mask = np.ones(T_all.size, bool)
 
     if sc.t_after > 0:
@@ -481,7 +510,8 @@ def simulate(
         mdot_peak=float(np.max(mdot)),
         backend=props.name,
         t_fill_end=float(t_end),
-        stopped_at_soc=stopped,
+        stopped_at_soc=stopped_by == "full_event",
+        stopped_at_T=stopped_by == "hot_event",
         T_interface=T_if,
         T_outer=T_out,
         Q_wall=Qw,
@@ -500,11 +530,12 @@ def max_fuel_temp(
     """Warmest constant fuel temperature (K) that keeps peak gas temperature <= sc.T_limit.
 
     Returns nan if even the coldest bracket end violates the limit; bracket[1] if the warmest is fine.
+    ``sc.T_stop`` is ignored: with it, no fill would ever exceed the limit.
     """
     props = props or get_props()
 
     def f(Tf: float) -> float:
-        s = FillScenario(**{**sc.__dict__, "T_fuel": Tf})
+        s = FillScenario(**{**sc.__dict__, "T_fuel": Tf, "T_stop": None})
         return simulate(tank, s, props=props, **kw).T_gas_max - sc.T_limit
 
     lo, hi = bracket

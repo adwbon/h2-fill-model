@@ -12,7 +12,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from h2fill import FillScenario, TankSpec, get_props  # noqa: E402
+from h2fill import TankSpec, complete_fill, get_props  # noqa: E402
 from h2fill.precool import required_fuel_temp  # noqa: E402
 
 
@@ -29,7 +29,7 @@ def main():
     rows = []
     for vol in (125.0, 15.625):
         for amb, ft in ((20, 120), (20, 180), (20, 600), (40, 180), (40, 600)):
-            sc = FillScenario(T_amb=amb + 273.15, fill_time_s=float(ft))
+            sc = complete_fill(amb + 273.15, 2e6, float(ft))
             vals = {n: required_fuel_temp(TankSpec(vol / 1e3, 2.0, liner_t=lt / 1e3, comp_t_over_D=c), sc, props, h)
                     for n, lt, c in walls}
             base = vals[walls[0][0]]["T_fuel_max_C"]

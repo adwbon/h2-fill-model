@@ -7,8 +7,9 @@ peak gas temperature at or below the 85 C limit. Each solve reports one of three
 * ``none_needed``  fuel at ambient temperature (no pre-cooling) already stays under the limit
 * ``infeasible``   even fuel at ``lo_C`` overshoots the limit (a slower fill or lower final pressure is needed)
 
-A cold fill to the scenario's final pressure (70 MPa by default) can pass 100 % state of charge. Set ``sc.soc_stop`` to end the
-fill there, as a station would. The SOC, pressure and time at the end of the solution's fill are returned.
+The studies pass a ``tank.complete_fill`` scenario, so the answer is the warmest fuel that still fills the tank to 100 % state of
+charge before the gas reaches the limit. ``sc.T_stop`` is ignored here: with it, no fill would ever exceed the limit. The SOC,
+pressure and time at the end of the solution's fill are returned.
 """
 from __future__ import annotations
 
@@ -55,6 +56,7 @@ def required_fuel_temp(tank: TankSpec, sc: FillScenario, props, h_scale: float, 
 
     ``guess_C`` only saves time: if the limit is crossed within ``guess_width`` of it, the search starts there; otherwise the
     full range is searched as usual. Peak temperature rises with fuel temperature, so the answer is the same."""
+    sc = replace(sc, T_stop=None)
     hi_K = sc.T_amb  # no pre-cooling: fuel delivered at ambient temperature
     lo_K = lo_C + C0
 
