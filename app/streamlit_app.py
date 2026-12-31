@@ -11,7 +11,7 @@ import streamlit as st
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from h2fill.interface import CAVEATS, COLOURS, CUSTOM, P_MAX_MPA, T_LIMIT_C, TEMPERATURES, TOO_COLD_C, WALLS, Inputs, problems, run  # noqa: E402
 
-st.set_page_config(page_title="Hydrogen tank fill", layout="wide")
+st.set_page_config(page_title="Hydrogen Tank Fill Simulator", layout="wide")
 D = Inputs()
 
 
@@ -155,7 +155,7 @@ def details(r):
 
 
 # --------------------------------------------------------------------------- page
-st.title("Hydrogen tank fill simulator")
+st.title("Hydrogen Tank Fill Simulator")
 st.write("How hot does the gas get, and how cold must the fuel be? Describe the tanks and the fill on the left, then run the simulation.")
 
 with st.sidebar:
