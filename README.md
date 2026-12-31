@@ -48,8 +48,8 @@ instead of -13.2 °C for one tank, and 4-13 °C colder across the pre-cooling ma
 Constant flow, at each vessel's own rated pressure (166 or 250 bar) and temperature limit (65 °C for steel, 82 °C for plastic-lined).
 
 **Heat matters mainly on hot days.** At 20 °C ambient, four real trailer vessels (1,745 to 8,500 L) can be filled in roughly 0.3 to
-1.3 hours without chilling, against about 4 hours in practice. At 40 °C the shortest fill is 0.9 to 3.8 hours in open air, but 4.3 to
-7.9 hours for vessels packed on a trailer with a margin for the model's error, so 4 hours may be too fast. Chilling the hydrogen to 0 °C solves that.
+1.3 hours without chilling, against about 4 hours in practice. At 40 °C the shortest fill is 0.9 to 3.8 hours in open air, but 4.9 to
+8.4 hours for vessels packed on a trailer with a margin for the model's error, so 4 hours may be too fast. Chilling the hydrogen to 0 °C solves that.
 
 ![Shortest complete fill of four trailer vessels against ambient temperature, with and without chilling](figures/fig18_trailer_fills.png)
 
@@ -62,7 +62,8 @@ warm-up and worst-case tanks.*
 ## How far can you trust it?
 
 One parameter was calibrated, on one fill. Everything else is a prediction, with nothing adjusted to improve the fit.
-**The model is usually a few degrees too hot on tanks up to 205 L, about right at 244 to 322 L, and a few degrees too cold on the two largest, which were also filled more slowly.** Too cold is the unsafe direction.
+**The model is usually a few degrees too hot on tanks up to 205 L, about right at 244 to 322 L, and a few degrees too cold on the two largest.** Too cold is the unsafe direction.
+Slow filling is not the cause: filling the same tank two to four times more slowly left the error unchanged, within about 2 °C. [How this was tested](docs/size-or-time.md)
 Error in peak or final gas temperature:
 
 | Tank | Type | Fills | Error (°C) | Comment |
@@ -76,8 +77,8 @@ Error in peak or final gas temperature:
 | [322 L](docs/large-tanks.md) | 3 | 2 | -1 to +1.5 | 2.5-5 minutes |
 | [320 L](docs/large-tanks.md) | 3 | 12 | +1 chilled, +6 not (means) | temperature worked out from the hydrogen added, uncertain by about 9 °C per fill |
 | [244 L](docs/large-tanks.md) | 4 | 2 | 0 to +1 | 5-10 minutes |
-| [531 L](docs/large-tanks.md) | 4 | 1 | **-2** | |
-| [1,544 L](docs/large-tanks.md) | 4 | 5 | **-6 to -4** | -3 to 0 with a heat-transfer correlation others fitted to this tank |
+| [531 L](docs/large-tanks.md) | 4 | 3 | **-2** | 28 and 103 minutes |
+| [1,544 L](docs/large-tanks.md) | 4 | 10 | **-7 to -3** | 19 to 89 minutes; -3 to +1 with a heat-transfer correlation others fitted to this tank |
 
 - **On the 36 L tank the error is largely explained** by better wall data and by the metal end fittings (bosses), which the basic model
   leaves out. On the 29 L and 40 L tanks it is not. [What was tested and ruled out](docs/over-prediction-causes.md)
@@ -164,7 +165,7 @@ The saved results are in `results/`, so nothing needs rerunning to read them. [A
 | `tests/` | Automated tests |
 
 **All pages:** [model](docs/model.md) · Vehicles: [geometry study](docs/geometry-study.md) · [pre-cooling](docs/precooling.md) ·
-[hot spots](docs/hot-spots.md) · [station](docs/station.md) · Large vessels: [large tanks and trailers](docs/large-tanks.md) · Checks: [calibration](docs/validation-woodfield.md) · [29 L tank](docs/validation-jrc-29l.md) ·
+[hot spots](docs/hot-spots.md) · [station](docs/station.md) · Large vessels: [large tanks and trailers](docs/large-tanks.md) · [size or fill time](docs/size-or-time.md) · Checks: [calibration](docs/validation-woodfield.md) · [29 L tank](docs/validation-jrc-29l.md) ·
 [36 L tank](docs/validation-hytransfer-36l.md) · [40 L tank](docs/validation-hytransfer-40l.md) ·
 [causes of the error](docs/over-prediction-causes.md) · Using it: [web app](docs/app.md) · [running it](docs/running.md)
 
@@ -173,13 +174,13 @@ The saved results are in `results/`, so nothing needs rerunning to read them. [A
 Explain why the 40 L tank's measurements do not close an energy balance, and the 29 L tank's remaining error. Most useful would be an
 in-tank pressure or mass-flow record, averaged temperatures for the two 40 L fills, or that tank's wall drawing.
 
-For trailers, measured fills are what is missing: any steel tube, any type 3 tank above 322 L, or a slow fill of a tank smaller than 500 L, which would show
-whether size or fill time makes the model read cold.
+For trailers, measured fills are what is missing: any steel tube, any type 3 tank above 322 L, or any vessel above
+1,544 L, which would show whether the model gets colder still.
 
 ## Sources
 
 The measurements come from Woodfield et al. 2008, Acosta et al. 2014, de Miguel et al. 2016, Melideo et al. 2015, Molkov et al. 2019, Xie et al. 2023
-and 2024, Bourgeois et al. 2017, Carrere et al. 2021, Ammouri et al. 2023 and the PRHYDE project, Klopčič et al. 2024, NREL, and Roy Chowdhury et al. 2026. Full citations are in the [study pages](docs/) and in the README of each `data/` folder. No paper is
+and 2024, Bourgeois et al. 2017, Carrere et al. 2021, Ammouri et al. 2023 and the PRHYDE project, Gonin et al. 2023, the US Marine Hydrogen Demonstration report, Klopčič et al. 2024, NREL, and Roy Chowdhury et al. 2026. Full citations are in the [study pages](docs/) and in the README of each `data/` folder. No paper is
 redistributed here; please cite the original authors when using the digitized data.
 
 ## Licence

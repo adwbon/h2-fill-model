@@ -1,12 +1,12 @@
 """Does the model hold for the largest measured tanks (531 and 1544 L), and how fast can hydrogen trailer vessels be filled?
 
-1. Blind check on two published experiments: five fills of a 1544 L, 250 bar ferry tank (Roy Chowdhury et al. 2026) and a 103-minute
-   fill of a 531 L tank (Carrere et al. 2021), with the usual calibrated correlation and with the one Roy Chowdhury et al. fitted to
+1. Blind check on published experiments: ten fills of a 1544 L, 250 bar ferry tank (Roy Chowdhury et al. 2026 and a DOE report) and three
+   of a 531 L tank (Carrere et al. 2021, Gonin et al. 2023), with the usual calibrated correlation and with the one Roy Chowdhury et al. fitted to
    their tank. For that correlation only the 531 L tank is independent. Nothing is tuned here.
 2. Four trailer vessels: the shortest time to fill each completely without the gas passing the vessel's own temperature rating, for a
    range of ambient and supply temperatures. The flow is constant, as is usual for trailers. The same calibration is used as for vehicle
    tanks.
-3. Sensitivities: a 6 K margin for the model's largest error in part 1, vessels packed together, the large-tank correlation, heat loss outside, wall data, starting
+3. Sensitivities: a 7 K margin for the model's largest error in part 1, vessels packed together, the large-tank correlation, heat loss outside, wall data, starting
    pressure and temperature limit.
 
 A fill ends when the vessel is full, as in the other studies (h2fill.tank.complete_fill), but with the vessel's own rated pressure and
@@ -19,6 +19,7 @@ Run:  python scripts/large_tank_study.py   (after scripts/validate_woodfield.py;
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 for _v in ("VECLIB_MAXIMUM_THREADS", "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
@@ -67,7 +68,7 @@ def validate(p):
         r = simulate(tank, sc, props=p, **{**kw, **extra})
         g = np.interp(t, r.t, r.T_gas) - C0
         e = g - d.T_gas_mean_C.values
-        out = dict(fill=name, convection=label, T_end_measured_C=d.T_gas_mean_C.iloc[-1], T_end_model_C=g[-1], err_end_K=e[-1], err_mean_K=e[1:].mean(),
+        out = dict(fill=name, convection=label, fill_min=float(t[-1]) / 60.0, T_end_measured_C=d.T_gas_mean_C.iloc[-1], T_end_model_C=g[-1], err_end_K=e[-1], err_mean_K=e[1:].mean(),
                    h_mean=float(np.mean(r.h_conv[1:])), SOC_model=r.soc)
         if "T_interface_mean_C" in d:
             q = d.T_interface_mean_C.notna().values
@@ -75,8 +76,9 @@ def validate(p):
         store.append(out)
         return r
 
-    fills = [(f"1544 L, fill {e}", large.FERRY.tank, lambda h=8.0, e=e: large.ferry_fill(e, h), 60.0) for e in range(1, 6)]
-    fills.append(("531 L", large.tank_531, lambda h=17.0: large.fill_531(h), 1.0))
+    fills = [(f"1544 L, fill {e}", large.FERRY.tank, lambda h=8.0, e=e: large.ferry_fill(e, h), 60.0) for e in large.FERRY_FILLS]
+    fills.append(("531 L, fill 1", large.tank_531, lambda h=17.0: large.fill_531(h), 1.0))
+    fills += [(f"531 L, fill {n}", large.tank_531, lambda h=17.0, k=k: large.fast_fill_531(k, h), 1.0) for n, k in ((2, "A"), (3, "B"))]
     for name, tank, fill, unit in fills:
         sc, d = fill()
         t = (d.t_min if "t_min" in d else d.t_s).values * unit
@@ -92,7 +94,10 @@ def validate(p):
             one(name, tank(liner_t=0.008), sc, d, t, conv, f"{conv}; 8 mm liner", sens)
             for h in ((4.0, 12.0) if unit == 60.0 else (8.0, 25.0)):
                 one(name, tank(), fill(h)[0], d, t, conv, f"{conv}; outside {h:g} W/m2K", sens)
-        if name == "531 L":
+        if abs(sc.T_amb - sc.T_init) > 1:  # the wall may have started nearer the ambient temperature than the gas did
+            for conv in (USUAL, LARGE):
+                one(name, tank(), replace(sc, T_init=sc.T_amb), d, t, conv, f"{conv}; start at ambient", sens)
+        if name == "531 L, fill 1":
             for conv in (USUAL, LARGE):
                 one(name, tank(comp_t=0.018), sc, d, t, conv, f"{conv}; 18 mm composite", sens)
     return pd.DataFrame(rows), pd.DataFrame(sens), traces
@@ -125,7 +130,7 @@ def trailers():
     sens = []
     for i in n:
         v = large.TRAILER[i]
-        cases = [dict(label="base"), dict(label="6 K margin", T_limit_C=v.T_limit_C - 6), dict(label="packed trailer and 6 K margin", h_ext=4.0, T_limit_C=v.T_limit_C - 6), dict(label=LARGE, conv=LARGE), dict(label="no injector", conv=OPEN), dict(label="outside 4 W/m2K", h_ext=4.0), dict(label="outside 12 W/m2K", h_ext=12.0),
+        cases = [dict(label="base"), dict(label="7 K margin", T_limit_C=v.T_limit_C - 7), dict(label="packed trailer and 7 K margin", h_ext=4.0, T_limit_C=v.T_limit_C - 7), dict(label=LARGE, conv=LARGE), dict(label="no injector", conv=OPEN), dict(label="outside 4 W/m2K", h_ext=4.0), dict(label="outside 12 W/m2K", h_ext=12.0),
                  dict(label="start at 5 MPa", P0=5e6), dict(label="start at 1 MPa", P0=1e6)]
         if v.steel_t is None:
             cases += [dict(label="65 C limit", T_limit_C=65.0)] + [dict(label=w, wall=w) for w in walls()]
@@ -145,8 +150,8 @@ plt.rcParams.update({"figure.facecolor": SURF, "axes.facecolor": SURF, "savefig.
 
 
 def plot_validation(traces):
-    names = ["1544 L, fill 1", "1544 L, fill 4", "531 L"]
-    titles = ["1,544 L ferry tank, fill 1", "1,544 L ferry tank, fill 4 (largest error)", "531 L tank (used for neither correlation)"]
+    names = ["1544 L, fill 1", "1544 L, fill 4", "531 L, fill 1"]
+    titles = ["1,544 L ferry tank, fill 1", "1,544 L ferry tank, fill 4", "531 L tank, fill 1 (used for neither correlation)"]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.4), layout="constrained")
     for ax, n, title in zip(axes, names, titles):
         for conv, col in ((USUAL, ORANGE), (LARGE, BLUE)):

@@ -25,5 +25,6 @@ Run from the repository root, in this order. `validate_woodfield.py` comes first
     python scripts/station_study.py             # cooling and compression energy at the station
     python scripts/large_tank_study.py          # 531 and 1,544 L tanks, and four trailer vessels; about 2 min
     python scripts/validate_tank_types.py       # types 3 and 4 at 244-350 L (run after the line above)
+    python scripts/size_or_time.py              # why the largest tanks read cold; run after the two lines above
     streamlit run app/streamlit_app.py --server.address localhost  # the web app, see app.md
     pytest -q

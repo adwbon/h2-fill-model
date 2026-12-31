@@ -123,8 +123,8 @@ def plot(rows, k, traces):
     ax[0].legend(loc="lower right")
     big = pd.read_csv(ROOT / "results" / "large_tank_validation.csv").query("convection == @USUAL")
     e = rows[rows.case == USUAL].set_index(["tank", "fill"]).err_end_K
-    groups = [("Type 3, 320 L\n(from mass, ±9 C)", k.err_K, 3), ("Type 3, 322 L", e["322 L"], 3), ("Type 4, 244 L", e["244 L"], 4), ("Type 4, 531 L", big[big.fill == "531 L"].err_end_K, 4),
-              ("Type 4, 1,544 L", big[big.fill != "531 L"].err_end_K, 4)]
+    groups = [("Type 3, 320 L\n(from mass, ±9 C)", k.err_K, 3), ("Type 3, 322 L", e["322 L"], 3), ("Type 4, 244 L", e["244 L"], 4), ("Type 4, 531 L", big[big.fill.str.startswith("531")].err_end_K, 4),
+              ("Type 4, 1,544 L", big[big.fill.str.startswith("1544")].err_end_K, 4)]
     a = ax[2]
     a.axvline(0, color=INK2, lw=1)
     for i, (_, v, kind) in enumerate(groups):

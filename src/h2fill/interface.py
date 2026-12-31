@@ -39,7 +39,7 @@ FASTEST_FILL_H = 0.25  # shorter fills are not searched when looking for the hig
 FASTEST_SMALL_FILL_H = 0.05  # the same for vessels up to 322 L, which were tested in fills of 3 to 10 minutes
 PACKED_H_EXT, OPEN_H_EXT = 4.0, 8.0  # W/m2K outside; vessels packed close together lose less heat
 TOO_COLD_C = 3.0  # the most the model has under-predicted a measured gas temperature, tanks up to 322 L (36 L tank)
-TOO_COLD_LARGE_C = 6.0  # the same for larger tanks (1544 L, docs/large-tanks.md)
+TOO_COLD_LARGE_C = 7.0  # the same for larger tanks (1544 L, docs/size-or-time.md)
 
 
 def _cited(start: str) -> tuple:
@@ -80,7 +80,7 @@ TIME_LIMIT_S = 20.0  # a normal run takes well under a second; extreme inputs ca
 TESTED = dict(tank_L=(29.0, 322.0), fill_s=(180.0, 1200.0), fuel_C=(-40.0, 44.0), start_C=(-13.5, 50.0), final_MPa=(39.9, 84.0))
 # The same for large type 4 tanks (docs/large-tanks.md). Fuel temperature is the average over each fill. The size range starts at the 244 L
 # tank; the others come from the 531 and 1544 L tanks alone, because a 5-minute fill of 244 L says little about a trailer vessel.
-TESTED_LARGE = dict(tank_L=(244.0, 1544.0), fill_h=(0.3, 1.7), fuel_C=(-11.0, 21.0), start_C=(11.9, 41.4), final_MPa=(14.8, 46.3))
+TESTED_LARGE = dict(tank_L=(244.0, 1544.0), fill_h=(0.3, 1.7), fuel_C=(-26.0, 21.0), start_C=(3.5, 41.4), final_MPa=(14.8, 46.7))
 # The same for a type 3 (aluminium-lined) tank filled at constant flow: the 39, 40, 130, 205 and 322 L tanks.
 TESTED_TYPE3 = dict(tank_L=(39.0, 322.0), fill_h=(0.04, 0.33), fuel_C=(-19.0, 44.0), start_C=(-5.1, 36.0), final_MPa=(24.3, 81.8))
 
@@ -88,15 +88,15 @@ CAVEATS = (
     "Results are for a generic tank. This is not a fuelling recommendation.",
     "Against published tests on six tanks of 29 to 205 L (types 3 and 4) the model usually predicted gas that is too hot: by 3 to 8 °C on most fills, by "
     "up to 27 °C on one thick-walled tank, and up to 3 °C too cold on another. On 244 and 322 L tanks (four fills) it was within 2 °C, and on 531 and 1,544 L "
-    "tanks 2 to 6 °C too cold. Comparisons between designs are more reliable than absolute temperatures.",
+    "tanks 2 to 7 °C too cold. Comparisons between designs are more reliable than absolute temperatures.",
     "The gas has one temperature. Hot spots are checked with a mixing rule, not calculated.",
     "The calibration uncertainty covers only the gas-to-wall heat transfer, not the wall properties or the errors above.",
     "Metal end fittings, extra wall in the domes and changing fuel temperature are left out. Pressure rises in a straight line.",
 )
 CAVEATS_LARGE = (
     "Model results, not a filling procedure. Always use the limits in the vessel's own approval.",
-    "The model and its calibration are the same as for vehicle tanks. On the two largest tanks it was tested on (type 4, 531 and 1,544 L, six fills) "
-    "it predicted gas that is 2 to 6 °C too cold, so allow for that near the limit. On 244 L (type 4) and 322 L (type 3) tanks, filled in 3 to "
+    "The model and its calibration are the same as for vehicle tanks. On the two largest tanks it was tested on (type 4, 531 and 1,544 L, 13 fills) "
+    "it predicted gas that is 2 to 7 °C too cold, in fast and slow fills alike, so allow for that near the limit. On 244 L (type 4) and 322 L (type 3) tanks, filled in 3 to "
     "10 minutes, it was within 2 °C (four fills).",
     "No measured fill of a type 1 (steel) vessel was found to test it on, and none of a type 3 tank above 322 L.",
     "The gas has one temperature. Long vessels can have hotter gas at the top or the far end, above all without an injector.",
@@ -165,6 +165,18 @@ class Inputs:
     def could_be_too_cold_by_C(self) -> float:
         return TOO_COLD_LARGE_C if self.is_large or self.each_L > TESTED["tank_L"][1] else TOO_COLD_C
 
+    @property
+    def expected_error(self) -> Optional[str]:
+        """Which way the result is probably wrong, for tanks larger than those the model gets about right."""
+        if self.each_L <= TESTED["tank_L"][1]:
+            return None
+        text = f"The real gas is probably hotter than shown. On the two largest tanks tested (type 4, 531 and 1,544 L), the model was 2 to {TOO_COLD_LARGE_C:.0f} °C too cold, in fast and slow fills alike"
+        if self.layers()[0] is STEEL:
+            return text + ". Steel vessels have never been tested, so for them this is only the best guess."
+        if self.layers()[0] is AL_LINER_WOODFIELD:
+            return text + ". No type 3 tank this large has been tested, so here it is only the best guess."
+        return text + (". This vessel is larger still." if self.each_L > TESTED_LARGE["tank_L"][1] else ".")
+
     def layers(self) -> tuple:
         if self.wall == CUSTOM:
             return Layer(*self.custom_liner), Layer(*self.custom_composite), "entered by the user"
@@ -205,7 +217,7 @@ class Run:
 
     def json(self) -> bytes:
         """Everything needed to repeat the run: ``Inputs(**d["inputs"])``."""
-        d = dict(inputs=asdict(self.inputs), results=self.results, model=self.model, outside_tested_range=self.outside_tests,
+        d = dict(inputs=asdict(self.inputs), results=self.results, model=self.model, outside_tested_range=self.outside_tests, expected_error=self.inputs.expected_error,
                  caveats=CAVEATS_LARGE if self.inputs.is_large else CAVEATS)
         return json.dumps(d, indent=2, allow_nan=False, ensure_ascii=False).encode()
 

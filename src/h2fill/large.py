@@ -89,13 +89,18 @@ TRAILER = (
 )
 
 # --------------------------------------------------------------------------- measured fills
-FERRY_AMBIENT_C = {1: 25.0, 2: 17.0, 3: 37.0, 4: 33.4, 5: 27.5}
+FERRY_AMBIENT_C = {1: 25.0, 2: 17.0, 3: 37.0, 4: 33.4, 5: 27.5, 6: 19.0, 7: 22.8, 8: 21.4, 9: 12.8, 10: 7.0}
+FERRY_REPORT_TEST = {6: 5, 7: 7, 8: 8, 9: 9, 10: 11}  # fills 6-10 here: test number in the DOE report they come from
+FERRY_FILLS = tuple(FERRY_AMBIENT_C)
 
 
 def ferry_fill(experiment: int, h_ext: float = 8.0) -> tuple:
     """Scenario and measured history of one ferry-tank fill, with the measured in-tank pressure and inlet temperature. The gas and
     wall start at the measured mean gas temperature."""
-    d = pd.read_csv(DATA / "ferry_1544L_fills.csv").query("experiment == @experiment")
+    if experiment in FERRY_REPORT_TEST:
+        d = pd.read_csv(DATA / "ferry_1544L_more_fills.csv").query("test == @FERRY_REPORT_TEST[@experiment]")
+    else:
+        d = pd.read_csv(DATA / "ferry_1544L_fills.csv").query("experiment == @experiment")
     t = d.t_min.values * 60.0
     P = np.maximum.accumulate(d.P_barg.values * BAR + ATM + 1.0 * np.arange(len(d)))  # strictly rising
     sc = FillScenario(T_amb=FERRY_AMBIENT_C[experiment] + C0, T_init=float(d.T_gas_mean_C.iloc[0]) + C0, T_fuel=(t, d.T_inlet_C.values + C0),
@@ -199,6 +204,15 @@ def hycenta_fill(row, props, inlet: str = "ramp", mass_error_kg: float = 0.0, ex
     if row.test > 3 and inlet != "target":
         Tf = (np.array([0.0, 180.0 if inlet == "ramp" else t, 1e5]), np.array([5.0 + C0, Tf, Tf]))
     return FillScenario(T_amb=Ta, T_fuel=Tf, P0=3e6, P_final=35e6, fill_time_s=t, p_nwp=35e6), T
+
+
+def fast_fill_531(fill: str, h_ext: float = 17.0) -> tuple:
+    """Two 28-minute fills of the same tank ("A" and "B"), with measured pressure and inlet temperature. Ambient is not published; the tank
+    is taken to start at it."""
+    d = pd.read_csv(DATA / "hytransfer_531L_fast_fills.csv").query("fill == @fill")
+    t, T0 = d.t_s.values, float(d.T_gas_mean_C.iloc[0]) + C0
+    P = np.maximum.accumulate(d.P_MPa.values * 1e6 + np.arange(len(d)))
+    return FillScenario(T_amb=T0, T_init=T0, T_fuel=(t, d.T_inlet_C.values + C0), p_schedule=(t, P), h_ext=h_ext, p_nwp=50e6), d
 
 
 # --------------------------------------------------------------------------- trailers

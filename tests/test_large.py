@@ -55,14 +55,14 @@ def test_fill_level_matches_the_published_one():
     p = get_props()
     if "CoolProp" not in p.name:
         pytest.skip("needs CoolProp")
-    for e, soc in ((1, 1.0), (2, 1.0), (3, 0.52), (4, 0.67), (5, 1.0)):
+    for e, soc in ((1, 1.0), (2, 1.0), (3, 0.52), (4, 0.67), (5, 1.0), (6, 1.0), (7, 1.0), (8, 1.0), (9, 1.0), (10, 1.0)):
         sc, _ = large.ferry_fill(e)
         assert simulate(large.FERRY.tank(), sc, props=p, h_model="large_tank", d_inj=0.005).soc == pytest.approx(soc, abs=0.02)
 
 
 def test_saved_validation_says_which_way_the_model_errs():
     v = pd.read_csv(ROOT / "results" / "large_tank_validation.csv").pivot(index="fill", columns="convection", values="err_end_K")
-    assert v["usual calibration"].between(-6.5, -2).all()  # too cold on every large-tank fill
+    assert v["usual calibration"].between(-7, -1.75).all()  # too cold on every large-tank fill
     assert v["large-tank correlation"].abs().max() < 3
 
 
@@ -139,3 +139,40 @@ def test_saved_type_3_and_4_results():
     assert late.err_inlet_target_K.mean() == pytest.approx(-2.7, abs=0.1) and late.err_inlet_slow_K.mean() == pytest.approx(3.7, abs=0.1)
     h = pd.read_csv(ROOT / "results" / "tank_type_hottest_sensor.csv")
     assert h[h.model_minus_hottest_K > 0].test.tolist() == [8]  # one fill reads above even the hottest sensor
+
+
+# --------------------------------------------------------------------------- size or fill time
+def test_added_ferry_fills_match_the_report():
+    d = pd.read_csv(large.DATA / "ferry_1544L_more_fills.csv").groupby("test").last()
+    for test, T, P in ((5, 73.5, None), (6, 76.2, 299.4), (7, 77.0, 300.1), (8, 76.0, 299.2), (9, 67.0, 291.2), (10, 77.0, 300.1), (11, 49.5, 272.8)):
+        assert d.T_gas_mean_C[test] == pytest.approx(T, abs=1.3 if test == 10 else 0.4)  # the report rounds test 10; the paper's figure gives 78.1
+        assert P is None or d.P_barg[test] == pytest.approx(P, abs=3 if test == 11 else 1)
+    first = pd.read_csv(large.DATA / "ferry_1544L_fills.csv").groupby("experiment").last()
+    assert d.T_gas_mean_C[6] == pytest.approx(first.T_gas_mean_C[2], abs=0.3) and d.T_gas_mean_C[10] == pytest.approx(first.T_gas_mean_C[1], abs=0.3)
+
+
+@pytest.mark.parametrize("fill", ["A", "B"])
+def test_fast_531_fills_are_usable(fill):
+    sc, d = large.fast_fill_531(fill)
+    assert np.all(np.diff(sc.p_schedule[1]) > 0) and 1600 < d.t_s.iloc[-1] < 1700 and sc.T_amb == sc.T_init
+
+
+def test_slower_fills_of_the_same_tank_do_not_read_colder():
+    d = pd.read_csv(ROOT / "results" / "size_or_time.csv").query("case == 'usual calibration'").set_index("fill")
+    e, t = d.err_end_K, d.fill_min
+    assert t["531 L, fill 1"] > 3.5 * t["531 L, fill 2"] and abs(e["531 L, fill 1"] - e[["531 L, fill 2", "531 L, fill 3"]].mean()) < 0.5
+    usual = [f"1544 L, fill {n}" for n in (1, 5, 6, 7, 8)]
+    assert t["1544 L, fill 10"] > 2 * t[usual].max() and abs(e["1544 L, fill 10"] - e[usual].mean()) < 2
+    s = pd.read_csv(ROOT / "results" / "size_or_time_slow_fill.csv").set_index(["fill", "case"]).err_end_K["1544 L, fill 10"]
+    assert (s - e[usual].mean()).min() > -2  # nor clearly colder with other heat loss or ambient temperature
+    assert e[d.volume_L > 500].max() < -1.5 < e[d.volume_L < 400].min()  # both large tanks read cold, the others do not
+
+
+def test_closed_tank_keeps_its_mass():
+    h = pd.read_csv(ROOT / "results" / "size_or_time_hold.csv")
+    assert (h.relative_to_end - 1).abs().max() < 0.005 and h.T_sensors_too_hot_K.max() < 1.7
+
+
+def test_smaller_tank_does_not_turn_cold_when_filled_slowly():
+    z = pd.read_csv(ROOT / "results" / "size_or_time_244L.csv").pivot(index="case", columns="fill_min", values="err_if_mean_is_hottest_K")
+    assert (z[27.32] - z[5.67] > 3).all()

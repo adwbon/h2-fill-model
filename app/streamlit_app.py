@@ -185,6 +185,8 @@ def verdict(r):
                    f"The largest suitable injector is {v['largest_mixed_injector_mm']:.1f} mm." + (" That rule has only been tested on tanks up to 531 L." if large else ""))
     if v["state_of_charge_pct"] > 100.05:
         st.warning(f"**Overfilled.** The {noun} end{'' if large else 's'} at {v['state_of_charge_pct']:.0f} % state of charge. Turn on “Stop when full” to prevent this.")
+    if r.inputs.expected_error:
+        st.warning(f"**Likely too cold.** {r.inputs.expected_error}")
     if r.outside_tests:
         st.info("**Beyond what the model was tested on:** " + "; ".join(r.outside_tests) + ".")
     if "CoolProp" not in r.model["properties"]:
@@ -201,7 +203,7 @@ def headline(r):
     if large:
         status, flow, hours = v["fastest_flow_status"], v["fastest_flow_kg_per_h"], v["fastest_fill_h"]
         b.metric("Fastest flow (kg/h)", {"any_speed": f"over {flow:,.0f}", "never": "None"}.get(status, f"{flow:,.0f}"),
-                 help=f"The highest constant flow, for all vessels together, that fills them completely without the gas going over {limit}, with everything else unchanged. In tests on the two largest tanks the real gas was 2 to 6 °C hotter than this model.")
+                 help=f"The highest constant flow, for all vessels together, that fills them completely without the gas going over {limit}, with everything else unchanged. In tests on the two largest tanks the real gas was 2 to 7 °C hotter than this model.")
         b.caption({"any_speed": f"heat is not the limit: even a {hours * 60:.0f} min fill stays under {limit}", "never": f"even a {hours:.0f} h fill would pass {limit}"}.get(
             status, f"fills them in {duration(hours * 3600)} at {limit}. An upper bound: real gas may be hotter"))
     else:

@@ -260,7 +260,8 @@ def test_large_fill_uses_the_same_calibration_and_says_how_it_errs():
     assert r.model["h_scale"] == run(Inputs()).model["h_scale"]
     saved = json.loads(r.json())
     assert Inputs(**saved["inputs"]) == TITAN and "too cold" in " ".join(saved["caveats"])
-    assert TITAN.could_be_too_cold_by_C == 6.0
+    assert TITAN.could_be_too_cold_by_C == 7.0
+    assert "hotter than shown" in saved["expected_error"] and "larger still" in saved["expected_error"]
     assert any("Steel" in x for x in run(replace(TITAN, vessel="Type 1 (steel), 2,577 L, 166 bar", rated_MPa=16.55, limit_C=65.0)).outside_tests)
     assert r.png().startswith(b"\x89PNG") and "8500L" in r.file_stem()
 
@@ -285,14 +286,12 @@ def test_bad_large_inputs_are_explained():
 
 
 def test_large_tested_ranges_match_the_data():
-    f = pd.read_csv(ROOT / "data" / "large_tanks" / "ferry_1544L_fills.csv").groupby("experiment")
-    c = pd.read_csv(ROOT / "data" / "large_tanks" / "carrere_531L_fill.csv")
-    mean = [np.trapezoid(g.T_inlet_C, g.t_min) / g.t_min.iloc[-1] for _, g in f] + [np.trapezoid(c.T_inlet_C, c.t_s) / c.t_s.iloc[-1]]
-    assert TESTED_LARGE["fuel_C"] == (pytest.approx(min(mean), abs=1), pytest.approx(max(mean), abs=1))
-    assert TESTED_LARGE["fill_h"] == (pytest.approx(f.t_min.max().min() / 60, abs=0.05), pytest.approx(6200 / 3600, abs=0.05))
-    assert TESTED_LARGE["start_C"] == pytest.approx((f.T_gas_mean_C.first().min(), f.T_gas_mean_C.first().max()), abs=0.1)
+    fills = [large.ferry_fill(n)[0] for n in large.FERRY_FILLS] + [large.fill_531()[0]] + [large.fast_fill_531(k)[0] for k in "AB"]
+    mean = [np.trapezoid(s.T_fuel[1], s.T_fuel[0]) / s.T_fuel[0][-1] - 273.15 for s in fills]
+    hours, start, end = ([f(s) for s in fills] for f in (lambda s: s.p_schedule[0][-1] / 3600, lambda s: s.T_init - 273.15, lambda s: s.p_schedule[1][-1] / 1e6))
+    for key, data, tol in (("fuel_C", mean, 1), ("fill_h", hours, 0.05), ("start_C", start, 0.1), ("final_MPa", end, 0.1)):
+        assert TESTED_LARGE[key] == (pytest.approx(min(data), abs=tol), pytest.approx(max(data), abs=tol)), key
     assert TESTED_LARGE["tank_L"] == (large.tank_244().volume_m3 * 1e3, large.FERRY.volume_m3 * 1e3)
-    assert TESTED_LARGE["final_MPa"] == (pytest.approx((f.P_barg.last().min() + 1) / 10, abs=0.1), 46.3)
 
 
 def test_walls_and_vessels_carry_their_type_number():
@@ -301,6 +300,15 @@ def test_walls_and_vessels_carry_their_type_number():
 
 
 TYPE3 = replace(TITAN, vessel=large.TYPE3_322.name, total_volume_L=4 * 322.0, rated_MPa=35.0, limit_C=85.0)
+
+
+def test_only_large_tanks_are_said_to_read_cold():
+    assert TYPE3.expected_error is None and Inputs().expected_error is None and Inputs(total_volume_L=322.0).expected_error is None
+    assert "hotter than shown" in Inputs(total_volume_L=1000.0).expected_error
+    own = replace(TITAN, vessel=None, total_volume_L=4 * 1000.0)
+    assert "larger still" not in own.expected_error and "never been tested" in replace(own, wall=STEEL_WALL).expected_error and "No type 3" in replace(own, wall=ALUMINIUM_WALL).expected_error
+    v = pd.read_csv(ROOT / "results" / "large_tank_validation.csv").query("convection == 'usual calibration'").err_end_K
+    assert v.between(-7.0, -1.75).all() and len(v) == 13  # "2 to 7 °C too cold", "13 fills"
 
 
 def test_type_3_vessel_is_the_validated_tank():

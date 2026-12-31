@@ -45,7 +45,7 @@ The **Type of fill** menu at the top switches between two cases. Both use the sa
 | Gas limit | 85 °C | the vessel's own |
 | Tanks | volume, number, length / diameter, injector; wall from five published sets or your own values | six real vessels, or your own size with a type 1 (steel), type 3 (aluminium liner) or type 4 (plastic liner) wall; number, injector, packed or in open air (packed is on for trailer vessels) |
 | Main answer besides peak temperature | the warmest fuel allowed | the fastest flow allowed |
-| How the model errs in tests | usually 3-8 °C too hot | 2-6 °C too cold on the two largest (531 and 1,544 L); within 2 °C at 244 and 322 L |
+| How the model errs in tests | usually 3-8 °C too hot | 2-7 °C too cold on the two largest (531 and 1,544 L); within 2 °C at 244 and 322 L |
 
 Both also take the fuel or supply temperature, starting pressure, ambient temperature and, if different, the tank's starting temperature. You can stop when full or at a pressure you set.
 
@@ -77,12 +77,13 @@ trailer of four packed 8,500 L vessels at 150 kg/h, which takes just under 4 hou
   shorter than 15 minutes are not searched, or 3 minutes for vessels up to 322 L.
 - **State of charge and hydrogen added**, for all tanks together.
 - **A mixing check** from the [5 m/s inlet-speed rule](hot-spots.md). The injector diameter affects only this check.
+- **A warning that the real gas is probably hotter than shown,** for every tank above 322 L. [Why](size-or-time.md)
 - **A notice when an input goes beyond the published tests.** For large tanks: 244-1,544 L, 0.3-1.7 hours for type 4; 39-322 L, 2.5-20 minutes for type 3; nothing for type 1 (steel). For vehicle tanks: 29-322 L, 3-20 minute fills, fuel from -40 to 44 °C, starting
   temperatures from -13.5 to 50 °C, final pressures of about 40-84 MPa. Each range is checked on its own: no test combined a large plastic-lined tank, 70 MPa and
   -40 °C fuel, for example, and the 322 L type 3 tank itself was only filled in 2.5 to 5 minutes; the longer type 3 fills are of 130 and 205 L tanks.
 
 The convection multiplier `h_scale` is not an input, because it comes from the [calibration](validation-woodfield.md) and is not a property of a tank. It is the same for both types of fill. On large
-tanks the app warns when the gas comes within 6 °C of the limit, the largest error found there.
+tanks the app warns when the gas comes within 7 °C of the limit, the largest error found there.
 
 ## Downloads
 

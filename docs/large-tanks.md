@@ -2,19 +2,20 @@
 
 [Back to the README](../README.md)
 
-Scripts: `scripts/large_tank_study.py`, `scripts/validate_tank_types.py`; module `h2fill.large`. Data and sources: [data/large_tanks](../data/large_tanks/README.md).
+Scripts: `scripts/large_tank_study.py`, `scripts/validate_tank_types.py`, `scripts/size_or_time.py`; module `h2fill.large`. Data and sources: [data/large_tanks](../data/large_tanks/README.md).
 
 **Questions.** Does the model still work for tanks far larger than a car's? And how fast can the vessels on a hydrogen tube trailer be filled?
 
 **Answers.**
 
 - **Yes for both composite types, up to the sizes that have been measured.** Type 3 (metal liner) is checked up to 322 L and type 4 (plastic liner) up to 1,544 L. On 244 and 322 L tanks with measured
-  histories, filled in 3 to 10 minutes, the model is within 2 C at the end (four fills). On the two largest, both type 4 and filled more slowly, it reads 2 to 6 C **too cold**, the unsafe direction. On small tanks it mostly reads 3 to 8 C too hot.
+  histories, filled in 3 to 10 minutes, the model is within 2 C at the end (four fills). On the two largest, both type 4, it reads 2 to 7 C **too cold**, the unsafe direction. Filling them faster or
+  slower makes no clear difference ([how this was tested](size-or-time.md)). On small tanks it mostly reads 3 to 8 C too hot.
   The same calibration is used for all.
 - **Not verified:** type 3 above 322 L, and type 1 (all steel) at any size. No measured fills were found.
 - **In mild weather, heat hardly limits a trailer fill.** At 20 C ambient, the shortest fill without chilling is 0.3 to 1.3 hours. In practice it takes about 4 hours.
-- **On a hot day it can.** At 40 C the shortest fill is 0.9 to 3.8 hours for a vessel in open air. For vessels packed on a trailer, with a margin for the model's error, it is 4.3 to 7.9 hours, so
-  the usual 4 hours may be too fast. Chilling the hydrogen to 0 C brings every vessel back to about an hour or less, even with both allowances.
+- **On a hot day it can.** At 40 C the shortest fill is 0.9 to 3.8 hours for a vessel in open air. For vessels packed on a trailer, with a margin for the model's error, it is 4.9 to 8.4 hours, so
+  the usual 4 hours may be too fast. Chilling the hydrogen to 0 C brings every vessel back to between 0.3 and 1.2 hours, even with both allowances.
 
 The [web app](app.md) runs these fills too: choose "Large tank or trailer". It includes the 322 L type 3 tank, and an aluminium-lined wall for your own size, with a notice above 322 L.
 
@@ -65,16 +66,22 @@ above. Inlet temperature and pressure rise had to be assumed.
 | 1544 L, fill 3: hot day, stopped at 19 min | 78.7 | -4.9 | -0.3 |
 | 1544 L, fill 4: hot day, 0 C fuel, stopped at 23 min | 78.6 | -6.2 | -2.8 |
 | 1544 L, fill 5: 43 min, 0 C fuel | 75.1 | -3.5 | -0.5 |
-| **531 L, 103 min, about -12 C fuel** | 55.1 | -2.1 | +0.6 |
+| 1544 L, fill 6: 43 min, no chilling | 73.7 | -3.0 | +0.8 |
+| 1544 L, fill 7: 43 min, no chilling | 77.3 | -3.1 | +0.7 |
+| 1544 L, fill 8: 42 min, no chilling | 76.0 | -3.4 | +0.4 |
+| 1544 L, fill 9: 42 min, no chilling, cold start | 67.0 | -6.7 | -2.7 |
+| 1544 L, fill 10: **89 min**, no chilling | 49.5 | -2.7 | +0.8 |
+| **531 L, fill 1: 103 min, about -12 C fuel** | 55.1 | -2.1 | +0.6 |
+| **531 L, fill 2: 28 min, about -26 C fuel** | 53.7 | -2.4 | +0.3 |
+| **531 L, fill 3: 27 min, about -26 C fuel** | 49.6 | -1.8 | +0.9 |
 
 ![Measured and predicted gas temperature for two large tanks](../figures/fig17_large_tank_validation.png)
 
-"Measured" is the mean of the gas sensors, which sit in the half of the tank away from the injector, so it may differ from the true average. Measured pressure and inlet temperature are used as inputs. Nothing was tuned, and the inputs were fixed before the first run with them. (An earlier trial with
+"Measured" is the mean of the gas sensors, which sit in the half of the tank away from the injector, so it may differ from the true average, by 0 to 3 C on the 1,544 L tank ([check](size-or-time.md#are-the-sensors-to-blame)). Measured pressure and inlet temperature are used as inputs. Nothing was tuned, and the inputs were fixed before the first run with them. (An earlier trial with
 guessed inlet temperatures and a straight pressure rise gave errors of -9 to +1 C and was discarded.) The model's fill level agrees with the published one within
-1 percentage point on all five ferry-tank fills.
+1 percentage point on ferry-tank fills 1 to 5. Fills 6 to 10 and the two fast 531 L fills were added later, with nothing changed.
 
-- **Size, or fill time?** The data cannot tell them apart: the 244 and 322 L tanks were filled in 3 to 10 minutes, these two in 19 to 103. The only slow fills of a smaller tank are the rough check above.
-  There, on the 244 L tank, the gap to the hottest sensor shrinks from 8 C at 5 minutes to 2 C at 37 minutes. That is weak evidence against fill time alone. Trailer fills are both large and slow.
+- **Slow filling is not the cause.** Both tanks were filled two to four times more slowly without the error getting clearly worse. [Full study](size-or-time.md)
 - **Why it reads cold.** The calibration comes from 5 to 20 minute fills of small tanks, where the incoming jet stirs the gas. Here it gives a gas-to-wall coefficient of 250-400
   W/m2K, probably too much. A published correlation for large tanks gives 50-80.
 - **Others found the same.** The ferry-tank authors report that their own model, tuned on small tanks, was about 7 C too cold on this tank, and NREL's H2FillS about 10 C.
@@ -82,8 +89,8 @@ guessed inlet temperatures and a straight pressure rise gave errors of -9 to +1 
   size assumed), where the usual calibration is within 2 C. On the largest tanks it does better. The large-tank correlation (Roy Chowdhury et al.) cuts the error to between -3 and +1 C, but it was
   fitted to the ferry tank, so agreement there is partly built in. The 531 L tank is a fairer test, and it separates the two only weakly: with 8 instead of 17 W/m2K outside, the errors become
   -0.7 (this model) and +1.7 C (that correlation). The conclusions below are the same with either, so the simpler choice was made. Results with both are shown.
-- **The wall is uncertain.** Its layers are not published. Other cited wall properties, an 8 mm liner or a different outside coefficient move the errors of this model to between -9.3 and
-  -0.7 C, so it reads cold in every case. With the large-tank correlation the range is -4.6 to +1.8 C.
+- **The wall is uncertain.** Its layers are not published. Other cited wall properties, an 8 mm liner or a different outside coefficient move the errors of this model to between -9.8 and
+  +0.2 C, so it reads cold in nearly every case. With the large-tank correlation the range is -5.5 to +3.2 C.
 - **It is not proof for trailers.** The largest tank tested is 1544 L, the longest fill is 103 minutes, and none of the tanks is steel.
 
 ## Trailer vessels
@@ -102,7 +109,7 @@ pressure rise, 70 MPa and 85 C.) Start at 2 MPa.
 
 \* The fastest fill searched. Heat is not the limit there.
 
-**The fast fills are extrapolated.** The 531 and 1,544 L test tanks were filled at about 2 and 10-13 g/s. The 40 C fills here average 4-10 g/s, inside that range. The 20 C ones average 28-59 g/s and the 0.25 h
+**The fast fills are extrapolated.** The 531 and 1,544 L test tanks were filled at 2-8 and 5-13 g/s. The 40 C fills here average 4-10 g/s, inside that range. The 20 C ones average 28-59 g/s and the 0.25 h
 ones up to 155 g/s, well outside it. With no injector and the large-tank correlation, the most cautious case, the shortest fills at 20 C are 0.4, 0.6, 0.7 and 1.3 hours in the order of the table.
 
 ![Shortest complete fill against ambient temperature, with and without chilling](../figures/fig18_trailer_fills.png)
@@ -118,19 +125,19 @@ ones up to 155 g/s, well outside it. With no injector and the large-tank correla
 | | Steel 2577 L | Steel 2210 L | Plastic 1745 L | Plastic 8500 L |
 |---|---|---|---|---|
 | **Main case** | 0.9 | 1.8 | 2.0 | 3.8 |
-| 6 C margin, the model's largest error above (with the nominal wall) | 2.2 | 3.7 | 2.9 | 5.5 |
+| 7 C margin, the model's largest error above (with the nominal wall) | 2.5 | 4.1 | 3.1 | 5.8 |
 | Large-tank correlation instead of this calibration | 1.6 | 2.8 | 2.6 | 4.5 |
 | The same, with no injector: only buoyancy moves the gas | 2.5 | 3.7 | 3.0 | 5.3 |
 | Packed trailer: half the heat loss outside (4 instead of 8 W/m2K, assumed) | 1.7 | 3.4 | 3.2 | 5.1 |
-| **Packed trailer and 6 C margin** | **4.3** | **7.2** | **4.7** | **7.9** |
+| **Packed trailer and 7 C margin** | **4.9** | **8.0** | **5.0** | **8.4** |
 | Plastic-lined vessels held to 65 C, like the steel ones | - | - | 5.4 | 10.3 |
 
-**The main case is optimistic:** the model reads cold on large tanks, and real trailer vessels are packed together. The row with both is the one to plan with on a hot day: 4.3 to 7.9 hours, or chill the
+**The main case is optimistic:** the model reads cold on large tanks, and real trailer vessels are packed together. The row with both is the one to plan with on a hot day: 4.9 to 8.4 hours, or chill the
 hydrogen. The allowed temperature matters as much: at a 65 C limit, neither plastic-lined vessel could be filled in 4 hours on such a day without chilling, even in open air.
 
 ## Limitations
 
-- **No measured fill of a type 3 tank above 322 L was found,** so a type 3 trailer vessel is not verified. On type 4 the model turns cold on larger, slower fills, and it may on type 3.
+- **No measured fill of a type 3 tank above 322 L was found,** so a type 3 trailer vessel is not verified. On type 4 the model turns cold on larger tanks, and it may on type 3.
 - **No measured fill of a steel tube was found.** Those results are predictions with nothing behind them but the model.
 - **Hot spots are not covered.** One gas temperature is assumed. These vessels are 8 to 22 times longer than wide, and gas at the far end can be hotter. The 5 m/s mixing rule has been
   tested only up to 531 L. If it held here, a 4-hour fill would need an injector of about 5 to 11 mm or smaller. An industry safety paper also warns of local hot gas when trailers are filled

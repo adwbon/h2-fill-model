@@ -11,6 +11,11 @@ science-based fueling protocols for 250-bar hydrogen tanks onboard hydrogen ferr
 - Outside diameter 653 mm, length 5689 mm, 342 kg, 1544 L: maker's datasheet (Hexagon Purus, Type 4 datasheet 2021, row D). The paper rounds these to
   66 cm and 5.5-5.7 m.
 
+- `ferry_1544L_more_fills.csv`: tests 5-11 of the same campaign, from *Marine Hydrogen Demonstration*, final report to DOE, DE-EE0009251 (2025), Figs. 8.21-8.27, https://www.osti.gov/servlets/purl/3375699.
+  Traced with `scripts/digitize_large_tanks_2.py`. Tests 5, 7, 8, 9 and 11 are fills 6-10 in this project. Tests 6 and 10 are fills 2 and 1 again, read from another copy of the figure: they agree within
+  0.3 C at the end. Test 4 was aborted. Ambient temperatures are from Table 8.2, except test 11: the table says 3.9 C, but the figure shows a steady 7 C, which is used.
+- `ferry_1544L_hold.csv`: Fig. 8.20, the tank left closed for three hours after test 3 (fill 5).
+
 **531 L, 500 bar tank.** P. Carrere, G. Lodier, E. Vyazmina, F. Ammouri, A. Charolais, R. Gonin, "CFD simulations of the refueling of long horizontal H2 tanks",
 International Conference on Hydrogen Safety 2021 (PRHYDE and HyTransfer projects).
 
@@ -18,6 +23,10 @@ International Conference on Hydrogen Safety 2021 (PRHYDE and HyTransfer projects
   (Fig. 4, to 4000 s). Reading error about 0.5 C.
 - From the text: 29.24 to 463 bar(a) in about 6200 s at 0.07 bar/s, ambient about 28 C, 3 mm injector, 12 W/m2K outside from wind plus radiation
   at emissivity 0.8. Bore 500 mm.
+- `hytransfer_531L_fast_fills.csv`: two fills of the same tank at about 8 g/s with a 3 mm injector (HyTransfer project), from R. Gonin et al., International Conference on Hydrogen Safety 2023, paper 231,
+  Fig. 6, https://hysafe.info/uploads/papers/2023/231.pdf. Traced with `scripts/digitize_large_tanks_2.py`; about 1 C and 0.5 MPa. Ambient is not published; the tank is taken to start at it. `hytransfer_531L_interface.csv` is the mean of 30 sensors between liner and
+  composite at the end of each fill, read by eye from the same figure, about 1 C. The figure's other two fills had a
+  10 mm opening and strongly layered gas, so they are left out.
 - The wall is not published. The composite is scaled from the maker's 347 L, 500 bar vessel (same datasheet, row K).
 
 **322 L type 3, 244 L type 4 and 350 L type 4, ZBT test site (PRHYDE project).**
@@ -28,6 +37,8 @@ International Conference on Hydrogen Safety 2021 (PRHYDE and HyTransfer projects
   The weights (140 and 188 kg) are a check, not an input. The 244 L tank comes out 15 % shorter than published (1.82 against 2.15 m); a 0.4 m bore, the rounded value in the paper, fits the length and is run as a variant. For the 350 L tank, 341 L by its maker, the wall is not published; it is taken from the 347 L vessel below.
 - Ambient temperatures are not published. They are taken as the inlet temperature before the fill.
 - D6.7, section 9.2.2: only four of the 350 L tank's sensors worked, all in its hottest zone.
+- `zbt_244L_constant_ramp.csv`: PRHYDE D6.7, Tables 20 and 21, the five 244 L fills with -40 C supply and a constant pressure rise. That table also gives a final state of charge, but for this tank it implies mean temperatures above
+  the hottest sensor, so it is not used.
 - `nrel_zbt_fills.csv`: Table 4 of NREL's CRADA report, https://www.osti.gov/servlets/purl/2588740. Only the highest sensor temperature is given.
 
 **320 L type 3, 350 bar (HyCentA).** `klopcic_320L_type3.csv`: Table 5 of N. Klopčič et al., "Refuelling tests of a hydrogen tank for heavy-duty applications", *Int. J. Hydrogen Energy* 49D, 1237 (2024), doi:10.1016/j.ijhydene.2023.09.109.
