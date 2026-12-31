@@ -6,7 +6,9 @@ A page for simulating one fill without writing code: describe the tanks and the 
 
 ![The app, showing a 3-minute fill of one 125 L tank](app-screenshot.jpg)
 
-## Start it
+**Use it online: https://h2-fill-simulation.streamlit.app/**
+
+## Run it on your own computer
 
 From the repository root, with the environment from the README active:
 
@@ -18,15 +20,15 @@ streamlit run app/streamlit_app.py --server.address localhost
 It opens in your browser. `--server.address localhost` means only your own computer can open it; without that, others on the same network could too.
 Usage statistics are turned off (`.streamlit/config.toml`). Press Ctrl+C in the terminal to stop it.
 
-## Host it online
+## How it is hosted
 
-[Streamlit Community Cloud](https://share.streamlit.io) hosts it for free from the GitHub repository. Choose *Create app*, then:
+[Streamlit Community Cloud](https://share.streamlit.io) hosts the online version for free from the GitHub repository. To host your own copy, choose *Create app*, then:
 
 | Setting | Value |
 |---|---|
 | Repository, branch | `adwbon/h2-fill-model` (or your fork), `main` |
 | Main file path | `app/streamlit_app.py` |
-| Python version (advanced settings) | 3.12 |
+| Python version (advanced settings) | 3.12 (3.14 fails, because the pinned `numpy` has no package for it) |
 
 It installs the packages in `app/requirements.txt`, and updates itself whenever `main` changes on GitHub. The hosted app stores nothing that visitors enter,
 but Streamlit does collect usage statistics there.

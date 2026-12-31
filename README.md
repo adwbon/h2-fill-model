@@ -3,6 +3,9 @@
 An open Python model of 70 MPa hydrogen vehicle tank fills, built from public sources only and checked against published
 experiments on six tanks.
 
+**[Try it in your browser](https://h2-fill-simulation.streamlit.app/)**: enter the tanks and the fill, run it, and download the results. Nothing to install. If nobody has
+used it for a while, it may take a little time to wake up.
+
 Filling a hydrogen tank in a few minutes compresses the gas and heats it. The limit is 85 °C, so stations chill the fuel first.
 This project asks two questions:
 
@@ -86,13 +89,13 @@ pytest -q
 python scripts/run_geometry_study.py
 ```
 
-**Or use the web app:** enter the tanks and the fill, run it, and download the results. [What it does](docs/app.md)
+**The web app** is [online](https://h2-fill-simulation.streamlit.app/), or run it on your own computer. [What it does](docs/app.md)
 
 ```bash
 streamlit run app/streamlit_app.py --server.address localhost
 ```
 
-[![The web app](docs/app-screenshot.jpg)](docs/app.md)
+[![The web app](docs/app-screenshot.jpg)](https://h2-fill-simulation.streamlit.app/)
 
 A single fill in Python:
 
